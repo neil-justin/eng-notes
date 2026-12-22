@@ -6,6 +6,7 @@ Distilled engineering notes I want within reach.
 - [Containers](containers.md)
 - [Data systems](data.md)
 - [API design](api.md)
+- [Software design](software-design.md)
 - [Delivery](delivery.md)
 - [Observability](observability.md)
 - [Reliability](reliability.md)
