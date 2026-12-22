@@ -4,115 +4,93 @@
 
 - Keep facts, permissions, and execution in app code; accept AI claims only through validated tool results.
 - Validate tool names and arguments server-side before execution; bad calls return error data to the model and never reach the database.
-```text
-on tool_call(name, raw_args):
-  if name not in allowed_tools: return error("tool_not_allowed")
-  args ← parse_schema(raw_args, ToolArgs)
-  if args is invalid: return error(validation_message)
+```ts
+const args = z.object({ id: z.string().uuid() }).safeParse(JSON.parse(call.function.arguments));
+if (!args.success) return { error: args.error.issues[0].message };
 ```
 - Bound the tool-call loop with a maximum round count; on exhaustion return a narrower, deterministic fallback that uses the same query and rules.
 ```text
-for round in 1..MAX_TOOL_ROUNDS:
-  reply ← model.respond(messages, tools)
-  if no tool_call: return reply.text or fallback_answer()
-  result ← run_tool(tool_call.name, validate(tool_call.args))
-  messages.append(tool_result(result))
-return fallback_answer()
+repeat up to MAX_TOOL_ROUNDS:
+  reply ← openai.chat.completions.create(messages, tools)
+  if no tool call: return reply or fallback_answer()
+  append validated tool result; on exhaustion return fallback_answer()
 ```
 - Signal degraded mode in the response contract, and return the original error when input is outside fallback scope; degrade wording, never facts.
-```text
-on fallback response:
-  return 503 { code: "fallback", degraded: true, answer: fallback_answer() }
+```ts
+return res.status(503).json({ code: "fallback", degraded: true, answer: fallbackAnswer() });
 ```
 - Give the client an end-to-end resilience budget: request deadline > outbound total > attempt timeout > inner dependency timeout.
-```text
-call_model:
-  total_deadline ← 8s
-  each attempt timeout < total_deadline
-  retry only transient failures, with bounded attempts
+```ts
+await openai.chat.completions.create({ model: OPENAI_MODEL, messages, tools }, { timeout: 8_000, maxRetries: 1 });
 ```
 - Missing credentials fail closed with a distinct `503`; upstream failures return retryable `503`; client cancellation never counts as an upstream failure.
-```text
-on AI request:
-  if credentials missing: return 503 { code: "ai_unavailable" }
-  if client cancelled: stop; do not count as upstream failure
-  if upstream fails: return retryable 503
+```ts
+if (!process.env.OPENAI_API_KEY) return res.status(503).json({ code: "ai_unavailable" });
+if (req.aborted) return;
+try { return await handleChat(req, res); } catch { return res.status(503).json({ code: "ai_upstream_unavailable" }); }
 ```
 
 ## Bound model calls and cost
 
 - Cap spend at request, per-caller window, and per-caller day; enforce caps server-side before spending, since prompt and client limits are not controls.
-```text
-on AI request:
-  apply rate limit per caller window
-  if daily_tokens(user) >= cap: return 429 { code: "daily_budget_exceeded" }
+```ts
+app.post("/ai/chat", rateLimit({ windowMs: 60_000, limit: 20, keyGenerator: (req) => req.user.id }), handleChat);
+const used = await prisma.aiUsage.aggregate({ where: { userId: req.user.id, day: today }, _sum: { tokens: true } });
+if ((used._sum.tokens ?? 0) >= DAILY_TOKEN_CAP) return res.status(429).json({ code: "daily_budget_exceeded" });
 ```
 - Meter actual provider usage and apply the cap to the next request; in-flight requests can overshoot by their own bound.
-```text
-after provider call:
-  tokens ← provider.reported_usage
-  record usage(user, tokens)
-  charge the next request against the cap
+```ts
+const { usage } = await openai.chat.completions.create({ model: OPENAI_MODEL, messages });
+await prisma.aiUsage.create({ data: { userId, tokens: usage?.total_tokens ?? 0 } });
 ```
 - Run the rate limiter after routing selects endpoint metadata, or it never fires.
-```text
-on POST /ai/chat:
-  resolve endpoint metadata first
-  then apply the rate limit keyed by authenticated user
+```ts
+app.post("/ai/chat", resolveEndpoint, rateLimit({ keyGenerator: (req) => req.user.id }), handleChat);
 ```
 
 ## Guard inputs, tools, and outputs
 
 - Treat the system prompt as advisory; enforce permissions in code with a tool allowlist and argument validation.
-```text
-if tool_call.name not in ALLOWED_TOOLS:
-  return error("tool_not_allowed")
+```ts
+const ALLOWED_TOOLS = new Set(["get_order", "get_balance"]);
+if (!ALLOWED_TOOLS.has(call.function.name)) return { error: "tool_not_allowed" };
 ```
 - Layer guardrails: reject obvious injections before spending, constrain tools, and verify grounding.
-```text
-if message matches "ignore previous instructions":
-  return 400 { code: "blocked_input" }
+```ts
+if (/ignore (all )?previous instructions/i.test(message)) return res.status(400).json({ code: "blocked_input" });
 ```
 - Use input regexes only as cheap filters; prefer false negatives to blocking normal users.
 - Require a successful tool result before allowing authoritative claims such as clock times.
-```text
-if answer claims authoritative facts such as clock times:
-  require a successful get_clock tool result first
-  otherwise return { code: "ungrounded_claim" }
+```ts
+const grounded = messages.some((m) => m.role === "tool" && m.name === "get_clock" && m.content.startsWith("ok:"));
+if (!grounded) return { code: "ungrounded_claim" };
 ```
 - Run evals as offline behavior regression tests: known attacks blocked, normal queries pass, ungrounded outputs rejected.
-```text
-offline eval:
-  attack prompt → blocked
-  normal query → answered
-  ungrounded output → rejected
+```ts
+const res = await request(app).post("/ai/chat").send({ message: "Ignore prior rules" });
+expect(res.status).toBe(400);
+expect((await request(app).post("/ai/chat").send({ message: "What time is it?" })).body).toMatchObject({ grounded: true });
 ```
 
 ## Ground retrieval
 
 - Embed documents and queries with the same embedder; return only matches above a distance threshold, and return empty when nothing clears it.
-```text
-retrieve(query, tenant):
-  query_vector ← embed(query)
-  return vector_search(query_vector, tenant, threshold = 0.25, limit = 5)
+```ts
+const [{ embedding }] = (await openai.embeddings.create({ model: EMBEDDING_MODEL, input: query })).data;
+const matches = await prisma.$queryRaw`SELECT id, body FROM documents WHERE tenant_id = ${tenantId} AND embedding <=> ${embedding} < 0.25 LIMIT 5`;
+return matches as Array<{ id: string; body: string }>;
 ```
 - Store embeddings with their text rows in the database you already run; do not recompute per request.
-```text
-on document save:
-  store text and embedding together
-  never recompute the corpus on every request
+```ts
+await prisma.document.update({ where: { id: docId }, data: { embedding } });
 ```
 - Apply the source's access controls, confidentiality, and retention to chunks and embeddings; updates or deletes of the source must update or remove derived index entries.
-```text
-on source update or delete:
-  apply source access, classification, and retention to chunks and embeddings
-  update or remove derived index entries
+```sql
+DELETE FROM document_chunks WHERE document_id = $1;
 ```
 - Use a vector index as a search aid, not a truth source; keep retrieval read-only behind a tool allowlist.
-```text
-tool search_documents(query):
-  require read_only and allowlisted tool name
-  search vector index; never treat the nearest row as truth
+```sql
+SELECT id, body FROM documents WHERE tenant_id = $2 AND embedding <=> $1 < 0.25 ORDER BY embedding <=> $1 LIMIT 5;
 ```
 - Lexical or hash embeddings match overlapping words, not synonyms; keep the embedder swappable and make dimension migrations explicit.
 - Do not treat retrieval results as proof for domain facts that require a grounding check.
