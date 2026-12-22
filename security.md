@@ -2,54 +2,39 @@
 
 ## Authn, authz, ownership
 
-- Authentication is who; authorization is role; ownership is may act on record. Role check never replaces ownership check.
-- Missing ownership check leaves IDOR even when every route requires authentication.
-- Return `401` for authentication failure, `403` for wrong role, `404` for another owner's resource.
-- Login failures use the same generic `401` for unknown account and wrong password.
-- Key rate limits and budgets to the authenticated subject, not spoofable request headers.
-- Stateless signed tokens cannot be revoked before expiry; short lifetime limits exposure, rotating the signing key invalidates all.
-- Missing signing key must fail startup; never fall back to a default.
-- Bearer tokens are credentials: HTTPS only, never log.
-- Hash passwords with a salted slow KDF and constant-time verify.
-- CSRF is a cookie-session problem: browsers do not auto-attach `Authorization: Bearer`; if auth moves to cookies, add CSRF protection.
+- Check ownership as well as authentication and role before acting on a record.
+- Use a generic `401` for login failure; return `403` for a wrong role and `404` for another owner's resource.
+- Key rate limits and budgets to the authenticated subject, not to spoofable request headers.
+- Keep stateless token lifetimes short and rotate the signing key to revoke all tokens; fail startup when the signing key is missing instead of falling back to a default.
+- Send bearer tokens over HTTPS only and never log them; hash passwords with a salted slow KDF and verify in constant time.
+- Bearer auth does not need CSRF protection; add CSRF checks if auth moves to cookies.
 
 ## Web hardening
 
-- Security headers harden browser interpretation; they fix no server-side bug and do not replace authorization.
-- Baseline headers on every response, including errors: `nosniff`, HSTS, frame deny, strict CSP, `no-referrer`, minimal Permissions-Policy; `Cache-Control: no-store` for credentials.
-- Behind a TLS-terminating proxy the app sees plain HTTP, so framework HSTS gated on request scheme never fires; emit HSTS explicitly in deployment and skip it in local dev.
-- HSTS protects only after the first HTTPS response and does not encrypt; CSP breaks pages loading their own scripts/styles, so scope exemptions narrowly.
-- Any server fetch of a user-supplied URL needs an allowlist (SSRF).
-- OWASP Top 10 is a routing map: each risk belongs to a different layer.
+- Set baseline headers on every response, including errors: `X-Content-Type-Options: nosniff`, HSTS, frame deny, strict CSP, `Referrer-Policy: no-referrer`, minimal Permissions-Policy; add `Cache-Control: no-store` on credential responses.
+- Set HSTS explicitly at the TLS terminator or deployment layer; framework HSTS checks the request scheme and never fires behind a proxy.
+- Allowlist any server-side fetch of a user-supplied URL to prevent SSRF.
 
 ## Supply chain & CI gates
 
-- Pin third-party CI actions to a full commit SHA; pin images to digests when ready; tags are movable pointers.
-- Keep a readable version comment beside each SHA or digest so automated bumps stay reviewable.
-- Least privilege per CI job: default read; package write only on the publishing job; never publish images from pull requests or forks.
-- Prefer run-scoped tokens over stored personal access tokens or registry passwords; set `persist-credentials: false` on checkout.
-- Pinned versions need automated bump PRs: cooldown for version bumps, skip for security updates; bot PRs still pass CI and review.
-- Security checks are tripwires at distinct stages: pre-commit format/secrets, SAST code patterns, dependency/container CVE scans, DAST runtime HTTP. No single gate sees everything.
-- Local hooks catch leaks and format before commit but are opt-in and bypassable (`--no-verify`); branch-protected CI checks are authoritative.
-- Scan the built image and fail on fixable HIGH/CRITICAL CVEs before push.
-- Sign image digests, not tags; keyless OIDC signing records workflow and exact bytes. Provenance proves origin, not bug-free.
-- Point DAST at the OpenAPI spec and run it per role (anonymous, each authenticated role); it still cannot validate business logic or ownership.
-- OpenAPI must declare auth schemes and required headers; undocumented or misdescribed routes are invisible to clients and scanners.
+- Pin third-party CI actions to full commit SHAs and images to digests; keep a readable version comment beside each pin.
+- Use least-privilege CI jobs with run-scoped tokens: default read, package write only on the publish job, never publish from PRs or forks. Set `persist-credentials: false` on checkout.
+- Run checks by stage: pre-commit secrets and format, SAST, dependency and image CVE scans, DAST. Local hooks are bypassable with `--no-verify`; branch-protected CI is the authority.
+- Scan the built image and fail before push on fixable HIGH or CRITICAL CVEs; sign image digests, not tags, with keyless OIDC. Provenance proves origin, not correctness.
+- Run DAST from the OpenAPI spec for each role, and keep auth schemes and required headers in that spec. DAST still cannot validate business logic or ownership.
 
 ## Least privilege & secrets
 
-- Least privilege lives in the credential, not code review: a role without `INSERT`/`DELETE` cannot execute a bad write.
-- Separate the migration/writer login from the runtime read-only login; revoke write privileges explicitly, including default privileges for future tables.
-- A read-only grant limits writes, not visibility: it can `SELECT` every table. Use narrower grants or row-level security for data isolation.
-- A missing restricted credential must fail or alert loudly; never silently fall back to a privileged one.
-- Secret rotation has four proofs: replace at source, redeploy the consumer, prove the new value works, prove the old value fails.
-- Rotating a database password and rotating a token signing key have different blast radii; zero-downtime rotation needs overlapping credentials or a key ring.
+- Enforce least privilege in the credential: a role without `INSERT` or `DELETE` cannot execute a bad write. Fail or alert loudly when a restricted credential is missing; never fall back to a privileged one.
+- Use separate migration and runtime logins; the runtime login gets read-only access, with write privileges and defaults for future tables revoked.
+- Remember that a read-only grant can still `SELECT` every table; use narrower grants or row-level security for isolation.
+- Rotate secrets by replacing the source value, redeploying consumers, and proving the new works while the old fails; overlap credentials or use a key ring for zero downtime.
 
 ## Audit & retention
 
-- Audit is not logs: logs debug and expire; audit rows answer who did what to which resource, when, with correlation id, atomically with change.
-- Keep audit rows lean: identifiers and context only. Never copy names, emails, passwords, tokens, or sensitive free-text fields.
-- Enforce append-only at the database layer with a trigger blocking `UPDATE`/`DELETE`; owners can still drop or restore it. Use external append-only storage for tamper evidence.
-- Log IDs instead of names or emails; keep PII in delivery payloads only while pending; purge processed payloads, never pending or dead-letter rows.
-- Retention purge writes its own audit row (counts and cutoffs) in the same transaction, even when zero rows match.
-- Guard scheduled purges with a database advisory lock; a purge is not a backup, and retained audit rows need their own purge/export policy.
+- Write audit rows in the same transaction as the change, recording who did what to which resource and when; logs are for debugging, not audit.
+- Keep audit rows to identifiers and context; log IDs rather than names or emails, and never copy passwords, tokens, or sensitive free text.
+- Block `UPDATE` and `DELETE` on audit tables with a database trigger; use external append-only storage when you need tamper evidence against database owners.
+- Purge PII from delivery payloads once processed, but keep pending and dead-letter rows.
+- Guard scheduled purges with an advisory lock and record each purge in the audit log in the same transaction, even when zero rows match.
+- Give retained audit rows their own purge and export policy; a purge is not a backup.

@@ -2,58 +2,46 @@
 
 ## Schema & migrations
 
-- Keep schema as ordered, versioned migrations in version control; track applied history in the database.
-- Enforce cross-row rules with database constraints and unique indexes, not application checks.
-- A unique index beats an application existence check: concurrent requests can both pass the check.
-- Choose delete behavior deliberately: cascade owned child data, restrict deletion of historical parents.
+- Track schema in ordered, versioned migrations and record applied versions in the database.
+- Enforce cross-row rules with database constraints and unique indexes; application existence checks lose to concurrent requests.
+- Choose delete behavior deliberately: cascade owned child data and restrict deletion of historical parents.
 - Store instants as timezone-aware UTC timestamps, not local wall-clock time.
-- Breaking schema changes use expand/contract: expand -> backfill and dual-write -> switch -> contract after old code is gone.
-- Never bundle a destructive contract with automatic startup migrations while old instances are live.
+- Run breaking changes as expand, backfill and dual-write, switch reads, then contract after old code is gone; never bundle that contract with automatic startup migrations while old instances are live.
 
 ## Storage choice
 
-- Start from access patterns, then match storage mechanisms.
-- Relational fits when rules span rows and the database must enforce relationships; document fits self-contained aggregates; key-value fits key-only lookup.
-- Embedding shared entities duplicates data and creates update anomalies.
-- Record storage decisions with alternatives and explicit revisit triggers.
+- Choose storage from access patterns: relational for cross-row rules, document for self-contained aggregates, and key-value for key-only lookups.
 
 ## Identifiers
 
-- UUIDv4 random keys scatter index inserts, causing page splits and expensive writes as the table grows.
-- UUIDv7 prefixes a timestamp: inserts stay near index end and support keyset pagination; leaks creation time; same-ms order is not guaranteed.
-- Snowflake IDs are compact and ordered but need coordinated machine IDs and clock discipline, and expose sequence information.
-- Integer identity keys are compact and ordered but guessable, leak volume, and need a database round trip.
-- Choose key shape deliberately for uniqueness, unguessability, ordering, and index size; changing it later is costly.
+- Avoid random UUID keys on insert-heavy tables; they scatter index writes and split pages.
+- Use time-ordered IDs when insert locality and keyset pagination matter; UUIDv7 leaks creation time without same-millisecond ordering, and Snowflake needs coordinated machine IDs and clock discipline.
+- Sequential integers are compact but guessable and revealing; pick the key shape deliberately because changing it later is costly.
 
 ## Indexes & queries
 
-- An index helps only when the predicate matches its definition, the filter is selective, and its order matches requested order or limit.
-- A sequential scan can be optimal on small tables; measure plan cost, not index existence.
-- Use `EXPLAIN (ANALYZE, BUFFERS)` for one query; use aggregate query stats sorted by total and mean time for workloads.
-- Partial indexes fit queries that imply their predicate; composite indexes cover leading-column lookups; drop redundant single-column indexes.
+- Index only when the predicate matches, the filter is selective, and the order serves the query; use partial indexes for implied predicates, composite indexes for leading columns, and drop redundant single-column indexes.
+- Use `EXPLAIN (ANALYZE, BUFFERS)` to check plan cost, since a sequential scan can be optimal on small tables; aggregate query stats sorted by total and mean time for workloads.
 - Indexes cost writes and can block creation; benchmark under load and build concurrently outside a transaction on large tables.
-- Diagnose lock waits via activity and lock views; keep transactions short and set lock/statement timeouts.
+- Diagnose lock waits through activity and lock views; keep transactions short and set lock and statement timeouts.
 
 ## Partitioning & retention
 
-- Partition time-series tables by range on the query and retention key; queries must include that key to prune.
-- A unique index on a partitioned table must include the partition key; pre-create future partitions before writes.
-- Archive by detaching an expired partition, copying in bounded batches, then dropping it; one transaction per batch avoids mass-delete locks.
-- Use a durable job row plus an advisory lock for resumable archive or purge jobs; prevents duplicate work across replicas.
+- Partition time-series tables by range on the query and retention key; queries and unique indexes must include it, and future partitions must exist before writes arrive.
+- Archive by detaching an expired partition, copying in bounded batches, then dropping it; use one transaction per batch.
+- Use a durable job row plus an advisory lock so replicas do not duplicate archive or purge work.
 
 ## Caching & freshness
 
-- Cache key must include every query-shaping input: filters, sort, pagination.
-- A monotonic version counter invalidates slices atomically; simple and race-safe, but one write evicts all slices.
-- Read the invalidation version before the source query and tag the entry with it; later writes bump the version so stale fills are rejected.
-- Stale-while-revalidate serves immediately and refreshes in the background; bound staleness with TTL; on cache failure go direct to the source.
-- ETag/conditional GET saves bandwidth; a minimum-version token provides read-your-writes. Different problems; use both.
+- Include every query-shaping input in the cache key: filters, sort, and pagination.
+- Invalidate slices atomically with a monotonic version: read the version before the query, tag the entry, and reject fills after a newer write. One write evicts all slices.
+- Use stale-while-revalidate only when bounded staleness is acceptable; refresh in the background and fall back to the source on cache failure.
 - Coalesce concurrent cold-key loads in-process; the cache is never the source of truth.
 
 ## Transactions & concurrency
 
-- An application pre-check is not a guard; arbitrate with a database constraint, conditional write, or locked transaction.
-- Serializable isolation may abort; retry only transient errors, only idempotent work, and reset tracked state between attempts.
-- Optimistic concurrency: expose the row version as a strong ETag, require `If-Match`, and reject stale updates with `412`.
+- Arbitrate concurrent claims with a database constraint, conditional write, or locked transaction; an application pre-check is not a guard.
+- Retry aborted serializable transactions only for transient errors and idempotent work, and reset tracked state between attempts.
+- For optimistic concurrency, expose the row version as a strong ETag, require `If-Match`, and reject stale updates with `412`; use `409` for resource conflicts.
 - Claim the scarce target first and take locks in a consistent order; update only when the target is available and the version matches.
-- Emit metrics and cache invalidation after commit; `409` means resource conflict, `412` means stale precondition.
+- Emit metrics and cache invalidation only after commit.
