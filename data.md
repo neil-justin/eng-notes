@@ -61,6 +61,11 @@ CREATE TABLE events (tenant_id bigint, event_id bigint, occurred_at timestamptz,
   PRIMARY KEY (tenant_id, event_id, occurred_at)) PARTITION BY RANGE (occurred_at);
 CREATE TABLE events_2026_12 PARTITION OF events FOR VALUES FROM ('2026-12-01') TO ('2027-01-01');
 ```
+- Keep reads and writes on the parent table; updating the partition key moves the row to the matching child.
+```sql
+UPDATE events SET occurred_at = '2027-01-02T00:00:00Z'
+  WHERE tenant_id = 1 AND event_id = 2;
+```
 - Archive by detaching an expired partition, copying it in bounded batches, then dropping it; commit one batch per transaction.
 ```sql
 ALTER TABLE events DETACH PARTITION events_2026_11;
