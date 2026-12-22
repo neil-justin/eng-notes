@@ -2,44 +2,66 @@
 
 ## Set up cloud access
 
-- Never store long-lived cloud keys in CI; exchange a short-lived OIDC token for role credentials on each run.
-- Pin the trust policy to the issuer, audience, and exact repo, branch, or environment subject; a loose subject lets unrelated repos assume the role.
+- Exchange a short-lived OIDC token for cloud credentials in CI; pin the trust policy to the issuer, audience, and exact repo, branch, or environment subject.
 ```json
 {
-  "Version": "2012-10-17",
-  "Statement": [{
-    "Effect": "Allow",
-    "Principal": {
-      "Federated": "arn:aws:iam::<account-id>:oidc-provider/token.actions.githubusercontent.com"
-    },
-    "Action": "sts:AssumeRoleWithWebIdentity",
-    "Condition": {
-      "StringEquals": {
-        "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
-        "token.actions.githubusercontent.com:sub": "repo:<owner>/<repo>:ref:refs/heads/main"
-      }
-    }
-  }]
+  "Effect": "Allow",
+  "Principal": { "Federated": "arn:aws:iam::<account-id>:oidc-provider/token.actions.githubusercontent.com" },
+  "Action": "sts:AssumeRoleWithWebIdentity",
+  "Condition": { "StringEquals": {
+    "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
+    "token.actions.githubusercontent.com:sub": "repo:<owner>/<repo>:ref:refs/heads/main"
+  } }
 }
 ```
-- Remember that the trust policy only permits role assumption; the permission policy bounds what the role can do. Scope resource ARNs and use `*` only where required.
-- Give the execution role only image pull, log write, and secret read; the application itself gets no cloud permissions.
-- Set budgets and alarms before spend, with verified recipients and billing-export data rather than estimates.
+```yaml
+permissions:
+  id-token: write
+  contents: read
+steps:
+  - uses: aws-actions/configure-aws-credentials@0123456789abcdef0123456789abcdef01234567
+    with:
+      role-to-assume: arn:aws:iam::<account-id>:role/gha-deploy
+      aws-region: us-east-1
+```
+- Remember that trust only permits role assumption; the permission policy bounds actions, so scope resource ARNs and keep `*` out unless required.
+- Give the execution role only image pull, log write, and secret read; set budgets and alarms before spend with verified recipients.
 
 ## Run workloads
 
-- Reference security groups, not CIDRs, between load balancer, app, and database; only ingress reaches the app port, and the database stays private.
-- When an L7 load balancer returns `503`, check target health before chasing timeouts; no healthy targets produce `503`.
-- A task in `RUNNING` may still be unhealthy or receiving no traffic; check health and `stoppedReason` before redeploying.
-- Keep durable state in a managed database with backups and retention; zero backup retention is for disposable labs only.
-- Generate database credentials into a secret store and inject the connection string at runtime; never bake it into images, templates, outputs, or logs.
-- Serialize startup migrations across replicas with an advisory lock or coordinator; test a rolling deploy for migration races, and remember it does not protect other task races.
+- Reference security groups instead of CIDR ranges between load balancer, app, and database; keep the database private.
+```hcl
+resource "aws_security_group_rule" "app_from_lb" {
+  type                     = "ingress"
+  from_port                = 3000
+  to_port                  = 3000
+  protocol                 = "tcp"
+  security_group_id        = aws_security_group.app.id
+  source_security_group_id = aws_security_group.lb.id
+}
+```
+- Keep durable state in a managed database with backups and retention; generate credentials into a secret store and inject the connection string at runtime.
+- Serialize startup migrations across replicas with an advisory lock or coordinator, and test rolling deploys for migration races.
 
 ## Manage infrastructure as code
 
-- Use shared remote state with locking for CI and multiple appliers; never commit local state because it may contain secrets.
+- Use shared remote state with locking; never commit local state because it may contain secrets.
+```hcl
+terraform {
+  backend "s3" {
+    bucket       = "<state-bucket>"
+    key          = "app/terraform.tfstate"
+    region       = "us-east-1"
+    use_lockfile = true
+    encrypt      = true
+  }
+}
+```
 - Run format, init, validate, and plan in CI; exit code `2` means drift, and apply outside CI to limit blast radius.
-- Pin CLI and provider versions and commit the lockfile; use a read-only lockfile in CI.
-- Ignore fields owned by another process, such as secret environment variables or the deployment image tag, or drift never converges.
-- Fork pull requests without secrets must skip jobs that need live credentials.
-- Import existing resources instead of recreating them; import or remove manually created resources before IaC takes ownership, and clean up artifacts created outside the stack.
+```bash
+terraform fmt -check -recursive
+terraform init -lockfile=readonly
+terraform validate
+terraform plan -detailed-exitcode
+```
+- Import existing resources instead of recreating them; ignore fields owned by another process, and skip credential jobs for fork PRs without secrets.

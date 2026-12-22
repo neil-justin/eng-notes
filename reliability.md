@@ -2,48 +2,43 @@
 
 ## Bound calls and retries
 
-- Bound one attempt with a timeout and the whole request with a deadline; keep inner limits shorter than outer ones: `dependency timeout < attempt timeout < outbound total < request deadline`.
-- Retry only transient failures (timeouts, `429`, `5xx`) and only idempotent work; cap attempts and add backoff with jitter.
+- Give each request one deadline, keep dependency and attempt timeouts shorter than it, and retry only transient failures on idempotent work.
 ```ts
-const deadline = performance.now() + 2_000;
-for (let attempt = 0; attempt < 3; attempt++) {
-  const remaining = deadline - performance.now();
-  if (remaining <= 0) throw new DeadlineExceeded();
-  try {
-    return await callWithTimeout(work, Math.min(500, remaining));
-  } catch (error) {
-    if (!isTransient(error) || attempt === 2) throw error;
-    await sleep(backoffWithJitter(attempt));
-  }
-}
-throw new DeadlineExceeded();
+const signal = AbortSignal.timeout(2_000);
+const response = await pRetry(
+  () => fetch("https://payments.example.com/charge", { method: "POST", body, signal }),
+  { retries: 2, minTimeout: 100, maxTimeout: 500 },
+);
 ```
-- Open a circuit breaker after repeated failures, fail fast during cooldown, and let one probe through to test recovery.
-- Propagate one cancellation token end to end; a deadline without cancellation abandons work without stopping it.
-- Register exception handling outside the timeout middleware so expired requests map to `504`.
+- Open a circuit breaker after repeated failures, let one probe through, and map expired requests to `504` at the boundary.
+```ts
+if (err instanceof TimeoutError) return res.status(504).json({ code: "timeout" });
+return res.status(500).json({ code: "internal_error" });
+```
 
-## Deliver jobs from an outbox
+## Deliver from an outbox
 
-- Write the domain change and the outbox row in one database transaction; let the worker deliver it later.
-- Claim pending rows with `FOR UPDATE SKIP LOCKED` so workers take distinct rows without blocking each other.
+- Write the domain change and the outbox row in one Prisma transaction, then let a worker claim pending rows with `FOR UPDATE SKIP LOCKED`.
+```ts
+await prisma.$transaction(async (tx) => {
+  const order = await tx.order.create({ data: input });
+  await tx.outbox.create({ data: { aggregateId: order.id, event: "order.created", payload: { orderId: order.id } } });
+});
+```
 ```sql
-UPDATE outbox
-SET state = 'sending', lease_until = now() + interval '30 seconds', fence = fence + 1
-WHERE id = (
-  SELECT id FROM outbox
-  WHERE state = 'pending' AND available_at <= now()
-  ORDER BY id
-  LIMIT 1
-  FOR UPDATE SKIP LOCKED
-)
+UPDATE outbox SET state = 'sending', lease_until = now() + interval '30 seconds', fence = fence + 1
+WHERE id = (SELECT id FROM outbox WHERE state = 'pending' AND available_at <= now()
+  ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED)
 RETURNING id, fence, payload;
 ```
-- Assume at-least-once delivery: a crash between send and mark duplicates the message, so exactly-once behavior needs receiver idempotency.
-- For long sends, commit a short lease and monotonic fence before the external call; check fence and expiry in the same `UPDATE ... WHERE`, never in a separate application check, because another worker can claim the row in between.
-- Apply the fence to failure accounting and dead-letter moves too; a stale worker must not modify a row it no longer owns.
-- Use database time and a database sequence for expiry and fences, never application clocks or GUIDs.
-- The lease must exceed the slowest send; too short duplicates work, too long slows crash recovery.
-- Move a message to a dead-letter table after max attempts; never retry a poison message forever.
-- Replay in one transaction: reinsert into the outbox and delete the dead-letter row together.
-- Alert on the age of the oldest pending message, not queue size; a small queue with one old row is still stalled.
-- Persist `traceparent` on async work rows and start the worker activity with that parent to keep one trace across request and delivery.
+- Commit a short lease and monotonic fence before an external send, and check both in the same update that records the result; a stale worker must never mark a row it no longer owns.
+```ts
+const done = await prisma.outbox.updateMany({
+  where: { id, fence, state: "sending", leaseUntil: { gt: new Date() } },
+  data: { state: "sent" },
+});
+if (done.count === 0) return; // another worker owns the row now
+```
+- Assume at-least-once delivery: redelivery needs receiver idempotency, and a crash between send and mark duplicates the message.
+- Use database time and a sequence for expiry and fences, keep the lease above the slowest send, and move poison messages to a dead-letter table after max attempts.
+- Replay outbox and dead-letter changes in one transaction, alert on the age of the oldest pending message rather than queue size, and persist `traceparent` on async rows.
