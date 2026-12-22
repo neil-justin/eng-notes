@@ -3,100 +3,115 @@
 ## Set up cloud access
 
 - Never store long-lived cloud keys in CI; exchange a short-lived OIDC token for role credentials on each run.
-- Pin the trust policy to the issuer, audience, and exact repo, branch, or environment subject; a loose subject lets unrelated repos assume the role.
-```json
-{
-  "Effect": "Allow",
-  "Principal": { "Federated": "arn:aws:iam::<account-id>:oidc-provider/token.actions.githubusercontent.com" },
-  "Action": "sts:AssumeRoleWithWebIdentity",
-  "Condition": { "StringEquals": {
-    "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
-    "token.actions.githubusercontent.com:sub": "repo:<owner>/<repo>:ref:refs/heads/main"
-  } }
-}
+```text
+on ci run:
+  request short-lived OIDC token
+  exchange token for role credentials
+  never store long-lived cloud keys
 ```
-```yaml
-permissions:
-  id-token: write
-  contents: read
-steps:
-  - uses: aws-actions/configure-aws-credentials@0123456789abcdef0123456789abcdef01234567
-    with:
-      role-to-assume: arn:aws:iam::<account-id>:role/gha-deploy
-      aws-region: us-east-1
+- Pin the trust policy to the issuer, audience, and exact repo, branch, or environment subject; a loose subject lets unrelated repos assume the role.
+```text
+trust policy:
+  require issuer = CI OIDC issuer
+  require audience = sts.amazonaws.com
+  require subject = exact repo + branch or environment
 ```
 - Remember that the trust policy only permits role assumption; the permission policy bounds what the role can do. Scope resource ARNs and use `*` only where required.
-```json
-{
-  "Effect": "Allow",
-  "Action": ["s3:GetObject"],
-  "Resource": "arn:aws:s3:::<bucket>/<prefix>/*"
-}
+```text
+permission policy:
+  allow only required actions on exact resource ARNs
+  use * only where unavoidable
 ```
 - Give the execution role only image pull, log write, and secret read; the application itself gets no cloud permissions.
+```text
+execution role: allow image pull, log write, secret read only
+app runtime: no cloud permissions
+```
 - Set budgets and alarms before spend, with verified recipients and billing-export data rather than estimates.
+```text
+before spend:
+  set budget and alarms with verified recipients
+  base amounts on billing export, not estimates
+```
 
 ## Run workloads
 
 - Reference security groups, not CIDRs, between load balancer, app, and database; only ingress reaches the app port, and the database stays private.
-```hcl
-resource "aws_security_group_rule" "app_from_lb" {
-  type                     = "ingress"
-  from_port                = 3000
-  to_port                  = 3000
-  protocol                 = "tcp"
-  security_group_id        = aws_security_group.app.id
-  source_security_group_id = aws_security_group.lb.id
-}
+```text
+network rules:
+  LB → app: allow app port, reference app security group
+  app → DB: allow DB port, reference DB security group
+  DB: no public ingress
 ```
 - When an L7 load balancer returns `503`, check target health before chasing timeouts; no healthy targets produce `503`.
-```bash
-aws elbv2 describe-target-health --target-group-arn <target-group-arn>
+```text
+on L7 load balancer 503:
+  check target health before timeouts
+  if no healthy targets: fix health or registration
 ```
 - A task in `RUNNING` may still be unhealthy or receiving no traffic; check health and `stoppedReason` before redeploying.
-```bash
-aws ecs describe-tasks --cluster <cluster> --tasks <task-arn> --query 'tasks[].{status:lastStatus,reason:stoppedReason}'
+```text
+on unhealthy task in RUNNING:
+  check target health and stoppedReason
+  then decide whether to redeploy
 ```
 - Keep durable state in a managed database with backups and retention; zero backup retention is for disposable labs only.
+```text
+durable state → managed database with backups + retention
+zero backup retention only for disposable labs
+```
 - Generate database credentials into a secret store and inject the connection string at runtime; never bake it into images, templates, outputs, or logs.
+```text
+on database provision:
+  generate credentials into secret store
+  inject connection string at runtime
+  never write to image, template, output, or log
+```
 - Serialize startup migrations across replicas with an advisory lock or coordinator; test a rolling deploy for migration races, and remember it does not protect other task races.
+```text
+on startup migration:
+  acquire advisory lock or coordinator lease
+  run migrations; release
+test rolling deploy for migration races
+does not protect non-migration task races
+```
 
 ## Manage infrastructure as code
 
 - Use shared remote state with locking for CI and multiple appliers; never commit local state because it may contain secrets.
-```hcl
-terraform {
-  backend "s3" {
-    bucket       = "<state-bucket>"
-    key          = "app/terraform.tfstate"
-    region       = "us-east-1"
-    use_lockfile = true
-    encrypt      = true
-  }
-}
+```text
+terraform state:
+  shared remote backend with locking
+  never commit local state; it may contain secrets
 ```
 - Run format, init, validate, and plan in CI; exit code `2` means drift, and apply outside CI to limit blast radius.
-```bash
-terraform fmt -check -recursive
-terraform init -lockfile=readonly
-terraform validate
-terraform plan -detailed-exitcode
+```text
+ci infra check:
+  format check, init with read-only lockfile, validate, plan
+  plan exit code 2 means drift
+apply outside CI to limit blast radius
 ```
 - Pin CLI and provider versions and commit the lockfile; use a read-only lockfile in CI.
-```bash
-terraform providers lock -platform=linux_amd64 -platform=darwin_arm64
+```text
+pin CLI and provider versions
+commit generated lockfile
+CI uses lockfile read-only
 ```
 - Ignore fields owned by another process, such as secret environment variables or the deployment image tag, or drift never converges.
-```hcl
-lifecycle {
-  ignore_changes = [task_definition]
-}
+```text
+managed resource:
+  if another process owns a field (secret values, deploy image tag): ignore_changes
 ```
 - Fork pull requests without secrets must skip jobs that need live credentials.
-```yaml
-if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+```text
+job needs live credentials:
+  run only for push or same-repo PR
+  skip fork PRs without secrets
 ```
 - Import existing resources instead of recreating them; import or remove manually created resources before IaC takes ownership, and clean up artifacts created outside the stack.
-```bash
-terraform import aws_s3_bucket.logs <bucket-name>
+```text
+existing resource:
+  bring into state, or remove before IaC owns it
+  never recreate over it
+clean up artifacts created outside stack
 ```

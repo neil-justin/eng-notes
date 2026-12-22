@@ -17,30 +17,32 @@ Public repo: paraphrase only. No copied book passages, private lesson text, cred
 - Rewrite affected sections instead of appending; delete any bullet that does not change an action.
 - Preserve existing entries during a format rewrite: carry a rule forward unless it is an exact duplicate or contradicted by another entry.
 
-## Code-first format
+## Pseudocode-first format
 
 - Name headings after tasks or decisions, not concepts or theories.
-- In each section, state the trigger and check in one terse bullet, then show the practice in real code. The code carries the procedure; prose states only what the code cannot show.
-- Aim for at least 60% fenced code in each domain file. If a section has only prose, add the concrete snippet or delete the section.
-- Use TypeScript with Express, Prisma, Zod, Vitest, and the OpenAI SDK for application examples. Use PostgreSQL SQL, HTTP, YAML, Bash, Dockerfiles, and Terraform/AWS/GitHub Actions natively where those are the subject.
-- Fragments are expected: omit imports, setup, and unrelated boilerplate; show the few calls that make the practice real and the branch that matters.
-- Do not invent helpers or APIs. Call real framework or library methods, or define the helper in the snippet.
+- In each section, state the trigger and check in one terse bullet, then show the practice in pseudocode. The pseudocode carries the flow; prose states only what it cannot show.
+- Keep prose and headings stack-agnostic: name the pattern or decision, not the library. Protocol and format names such as HTTP, SQL, and OpenAPI are fine when they are the contract.
+- House pseudocode uses plain `text` fences: `on <event>:` or a task name to start, `←` for assignment, lowercase `snake_case` names, and keywords such as `if`, `else`, `for each`, `return`, `fail`, `await`, `retry`, and `atomically`.
+- Indentation defines blocks. Omit imports, types, braces, semicolons, class names, and framework boilerplate.
+- Use a package, API, or framework name only when its behavior is the rule being shown.
+- Keep each block short: usually 3–8 lines, never a tutorial. Omit setup and unrelated branches; show only the step that matters.
+- Procedural command sequences become pseudocode: CI, deploy, rollback, migrations, rollout, tests, and operational checks.
+- Keep exact literals only when the literal is the rule: a header, SQL clause, status code, config key, or single command. Those stay 1–3 lines or inline.
+- No full workflow YAML, Terraform, Dockerfile, OTel, or JSON dumps. Replace them with pseudocode that shows the decision and order.
 - No tutorials or full-app walkthroughs. Replace hostnames, IDs, secrets, and account numbers with placeholders.
-- Keep prose and headings stack-agnostic: name the pattern or decision, not the library. Protocol and format names such as HTTP, SQL, and OpenAPI are fine when they are the contract. Put concrete framework names in code blocks.
-- Keep snippets short: usually 3-10 lines, with a longer block only when a config or Dockerfile needs the structure to make sense.
-- Verify TypeScript syntax where practical. JSON and YAML must parse; do not invent thresholds, version behavior, or package APIs.
+- Verify JSON/YAML only when an exact literal block remains. Do not invent thresholds, version behavior, or APIs.
 
 ## Style
 
-- Headings plus terse bullets and code. No prose paragraphs.
-- One trigger or rule per bullet; let the following code carry the detail.
+- Headings plus terse bullets and pseudocode. No prose paragraphs.
+- One trigger or rule per bullet; let the following pseudocode carry the detail.
 - Lead with the action or tradeoff. Cut staged lead-ins, filler, inflated wording, and decorative formatting.
-- Keep files scannable: at most 25 bullets normally, with broad domains capped near 30. Code blocks do not count toward the cap.
+- Keep files scannable: at most 25 bullets normally, with broad domains capped near 30. Pseudocode blocks do not count toward the cap.
 - Use inline code for exact literals. Organize by engineering domain, not by source; no source names, chapter references, or project narration.
 - Keep domain files plain Markdown; update `README.md` when adding, renaming, or removing a domain.
 
 ## Final pass
 
 - Apply a [Humanizer](https://github.com/blader/humanizer) prose pass to changed notes: plain verbs, active voice, no forced triads, no dash chains, no filler.
-- Protect identifiers, inline code, code blocks, numbers, links, and technical distinctions during the edit.
-- Verify heading structure, README links, duplicate rules, code syntax, and that no source wording was copied.
+- Protect identifiers, inline code, pseudocode blocks, numbers, links, and technical distinctions during the edit.
+- Verify heading structure, README links, duplicate rules, block length, and that no source wording was copied.
