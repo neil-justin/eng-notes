@@ -16,8 +16,8 @@ const CreateOrder = z.object({
 - Expose one operation when callers would otherwise repeat steps or call methods in a fixed order; inside it, own validation, conversions, and edge cases.
 ```ts
 await prisma.$transaction(async (tx) => {
-  const stock = await tx.inventory.findUniqueOrThrow({ where: { sku } });
-  if (stock.onHand < quantity) throw new OutOfStockError(sku);
+  const claimed = await tx.inventory.updateMany({ where: { sku, onHand: { gte: quantity } }, data: { onHand: { decrement: quantity } } });
+  if (claimed.count === 0) throw new OutOfStockError(sku);
   await tx.order.create({ data: { customerId, sku, quantity } });
 });
 ```

@@ -22,7 +22,8 @@ ordersCreated.inc({ status: "paid" });
 - Auto-instrument HTTP, database, and runtime; register an exporter only when its endpoint is configured.
 ```ts
 if (process.env.OTEL_EXPORTER_OTLP_ENDPOINT) {
-  new NodeSDK({ traceExporter: new OTLPTraceExporter() }).start();
+  const sdk = new NodeSDK({ traceExporter: new OTLPTraceExporter(), instrumentations: [getNodeAutoInstrumentations()] });
+  sdk.start();
 }
 ```
 - Drop user identifiers from logs until redaction and sampling exist; keep high-cardinality values out of metric labels.
@@ -37,6 +38,8 @@ const logger = pino({ redact: ["req.headers.authorization", "user.email"] });
 ```promql
 sum(rate(http_requests_total{route!="/healthz",status=~"5.."}[5m]))
 / sum(rate(http_requests_total{route!="/healthz"}[5m]))
+sum(rate(http_request_duration_seconds_bucket{route!="/healthz",le="0.5",status!~"5.."}[5m]))
+/ sum(rate(http_request_duration_seconds_count{route!="/healthz"}[5m]))
 ```
 - When the app cannot see failures before requests arrive, add an external synthetic check for sleep, DNS, and TLS; keep probe frequency low enough not to keep idle services awake.
 ```bash
@@ -54,15 +57,13 @@ route:
 
 - Before measuring, pick the tool for the question: SLO target, full-path load test, single-method microbenchmark, or counters and traces for a failed gate.
 - Report client-observed response-time percentiles, not averages; server timing or averages hide queueing, network, and tail latency.
-```ts
-const started = performance.now();
-await request(app).get("/orders").set("Authorization", `Bearer ${token}`);
-expect(performance.now() - started).toBeLessThan(200);
+```bash
+k6 run --summary-trend-stats "p(95),p(99)" load-test.js
 ```
 - In CI load tests, fix load and seed, then fail the build on explicit latency and error thresholds.
-```bash
-npx vitest bench --run
-k6 run --vus 20 --duration 30s load-test.js
+```js
+export const options = { vus: 20, duration: "30s",
+  thresholds: { http_req_failed: ["rate<0.01"], http_req_duration: ["p(95)<500"] } };
 ```
 - For a microbenchmark, run before and after on the same machine, warm a sleeping target first, and verify the full endpoint before claiming a win.
 - Before trusting counters or sampled traces, confirm traffic is flowing; capture whether work is waiting or burning CPU.

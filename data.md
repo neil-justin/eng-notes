@@ -12,7 +12,10 @@ ALTER TABLE orders ADD CONSTRAINT orders_external_id_key UNIQUE (external_id);
 ```
 - Choose delete behavior explicitly: cascade owned child rows and restrict deletion of historical parents.
 ```sql
-ALTER TABLE order_items ADD CONSTRAINT order_items_order_fk FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE;
+ALTER TABLE order_items ADD CONSTRAINT order_items_order_fk
+  FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE;
+ALTER TABLE invoices ADD CONSTRAINT invoices_order_fk
+  FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE RESTRICT;
 ```
 - Store instants in timezone-aware UTC columns; convert to local time only at presentation boundaries.
 - For a breaking change, expand, backfill and dual-write, switch reads, then contract after old code is gone; never run the contract step in automatic startup migrations while old instances are live.
@@ -37,6 +40,7 @@ ALTER TABLE orders DROP COLUMN total_legacy;
 EXPLAIN (ANALYZE, BUFFERS) SELECT id, total_cents FROM orders WHERE customer_id = $1 AND status = 'open';
 SET lock_timeout = '2s';
 CREATE INDEX CONCURRENTLY idx_orders_open ON orders (customer_id, created_at DESC) WHERE status = 'open';
+DROP INDEX CONCURRENTLY IF EXISTS idx_orders_status;
 ```
 - A sequential scan can be optimal on small tables; judge plan cost, not index existence.
 - For workload tuning, sort aggregate query stats by total and mean time, then tune the queries with the largest total cost.
@@ -65,6 +69,7 @@ DROP TABLE events_2026_11;
 ```
 - Use a durable job row plus an advisory lock so replicas do not duplicate archive or purge work.
 ```sql
+UPDATE archive_jobs SET state = 'running' WHERE day = $1 AND state = 'pending' RETURNING id;
 SELECT pg_try_advisory_lock(hashtext('events-archive'));
 ```
 
@@ -83,8 +88,10 @@ await redis.incr("orders:version");
 ```
 - Use stale-while-revalidate only when bounded staleness is acceptable; refresh in the background and fall back to the source when the cache fails.
 ```ts
+const cached = await redis.get(cacheKey).catch(() => null);
+if (!cached) return res.json(await prisma.order.findMany({ where: { customerId } }));
 res.json(JSON.parse(cached));
-void prisma.order.findMany({ where: { customerId } }).then((rows) => redis.set(cacheKey, JSON.stringify(rows), { EX: 60 }));
+void prisma.order.findMany({ where: { customerId } }).then((rows) => redis.set(cacheKey, JSON.stringify(rows), { EX: 60 })).catch(() => {});
 ```
 - Coalesce concurrent cold-key loads in-process; the cache is never the source of truth.
 ```ts
@@ -102,10 +109,10 @@ UPDATE inventory SET on_hand = on_hand - 1 WHERE sku = $1 AND on_hand > 0 RETURN
 ```
 - Retry aborted serializable transactions only for transient errors and idempotent work, and reset tracked state between attempts.
 ```ts
-await prisma.$transaction(async (tx) => {
-  await tx.account.update({ where: { id: fromId }, data: { balance: { decrement: amount } } });
-  await tx.account.update({ where: { id: toId }, data: { balance: { increment: amount } } });
-}, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+for (let attempt = 0; attempt < 3; attempt++) {
+  try { await prisma.$transaction(runTransfer, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }); break; }
+  catch (error) { if (!(error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2034")) throw error; }
+}
 ```
 - Snapshot isolation still allows write skew; use serializable isolation or explicit locks when an invariant spans multiple rows.
 ```sql

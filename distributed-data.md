@@ -53,9 +53,9 @@ const elapsedMs = performance.now() - started;
 ```
 - Track causality with logical clocks or version vectors, and enforce ownership with fencing tokens; do not use wall-clock timestamps for either.
 - On every lease grant, issue a higher fencing token; the storage layer must reject writes from older tokens in the same statement.
-```ts
-const done = await prisma.job.updateMany({ where: { id: jobId, fence }, data: { state: "done" } });
-if (done.count === 0) return false;
+```sql
+UPDATE jobs SET fence = fence + 1 WHERE id = $1 RETURNING fence;
+UPDATE jobs SET state = 'done' WHERE id = $1 AND fence = $2;
 ```
 - Majority quorums tolerate crash failures, not lying nodes. Use Byzantine fault tolerance only when nodes may be malicious or corrupted, and assume fewer than one-third are faulty.
 

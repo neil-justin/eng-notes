@@ -5,10 +5,9 @@
 - Bound one attempt with a timeout and the whole request with a deadline; keep inner limits shorter than outer ones: `dependency timeout < attempt timeout < outbound total < request deadline`.
 - Retry only transient failures (timeouts, `429`, `5xx`) and only idempotent work; cap attempts and add backoff with jitter.
 ```ts
-const signal = AbortSignal.timeout(2_000);
-await pRetry(() => fetch("https://payments.example.com/charge", { method: "POST", body, signal }), {
-  retries: 2, minTimeout: 100, maxTimeout: 500,
-});
+const res = await pRetry(() => fetch("https://payments.example.com/charge", { method: "POST", body, signal: AbortSignal.timeout(2_000) })
+  .then((r) => { if (r.status === 429 || r.status >= 500) throw new Error(`retry ${r.status}`); return r; }),
+  { retries: 2, minTimeout: 100, maxTimeout: 500, randomize: true });
 ```
 - Open a circuit breaker after repeated failures, fail fast during cooldown, and let one probe through to test recovery.
 ```ts
@@ -43,7 +42,7 @@ RETURNING id, fence, payload;
 ```
 - Assume at-least-once delivery: a crash between send and mark duplicates the message, so exactly-once behavior needs receiver idempotency.
 ```ts
-await prisma.processedMessage.create({ data: { messageId: message.id } });
+await prisma.processedMessage.createMany({ data: [{ messageId: message.id }], skipDuplicates: true });
 ```
 - For long sends, commit a short lease and monotonic fence before the external call; check fence and expiry in the same `UPDATE ... WHERE`, never in a separate application check, because another worker can claim the row in between.
 ```sql
@@ -51,19 +50,23 @@ UPDATE outbox SET state = 'sent' WHERE id = $1 AND fence = $2 AND lease_until > 
 ```
 - Apply the fence to failure accounting and dead-letter moves too; a stale worker must not modify a row it no longer owns.
 ```ts
-const done = await prisma.outbox.updateMany({
-  where: { id, fence, state: "sending", leaseUntil: { gt: new Date() } }, data: { state: "sent" },
+const failed = await prisma.outbox.updateMany({
+  where: { id, fence, state: "sending", leaseUntil: { gt: new Date() } }, data: { attempts: { increment: 1 }, state: "pending" },
 });
-if (done.count === 0) return; // another worker owns the row now
+if (failed.count === 0) return; // stale worker cannot record failure or move to dead-letter
 ```
 - Use database time and a database sequence for expiry and fences, never application clocks or GUIDs.
 ```sql
 SELECT nextval('outbox_fence_seq');
+SELECT now() + interval '30 seconds' AS lease_until;
 ```
 - The lease must exceed the slowest send; too short duplicates work, too long slows crash recovery.
 - Move a message to a dead-letter table after max attempts; never retry a poison message forever.
 ```ts
-if (attempts >= MAX_ATTEMPTS) await prisma.deadLetter.create({ data: { originalId: id, payload } });
+if (attempts >= MAX_ATTEMPTS) await prisma.$transaction([
+  prisma.outbox.update({ where: { id }, data: { state: "dead_letter" } }),
+  prisma.deadLetter.create({ data: { originalId: id, payload } }),
+]);
 ```
 - Replay in one transaction: reinsert into the outbox and delete the dead-letter row together.
 ```ts

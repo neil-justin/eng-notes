@@ -24,8 +24,9 @@ Public repo: paraphrase only. No copied book passages, private lesson text, cred
 - Keep prose and headings stack-agnostic: name the pattern or decision, not the library. Protocol and format names such as HTTP, SQL, and OpenAPI are fine when they are the contract.
 - Write fragments in the stack the notes are for: TypeScript with Express, Prisma, Zod, Vitest, and the OpenAI SDK, plus native SQL, HTTP, YAML, HCL, Dockerfile, or shell when the literal shape is the rule.
 - Every code fence must contain real syntax: a runnable fragment, exact config, or literal file content. Never use pseudocode, arrows, or invented flow syntax.
-- If no real fragment fits in the line limit, leave the bullet prose-only. Do not invent helper names, options, or APIs to manufacture a fragment.
-- Keep each fragment short: usually 1-4 content lines, at most 5 when a loop or config shape needs it. One call, query, header, or guard per block. Omit imports, setup, blank lines, and unrelated branches.
+- A fragment must directly demonstrate the immediate bullet's rule. If it covers only a side clause or needs another bullet to make sense, remove it.
+- If no real fragment fits the line limit, leave the bullet prose-only. Do not invent helper names, options, or APIs to manufacture a fragment.
+- Keep each fragment short: usually 1-4 content lines, at most 5 when a loop, transaction, or config shape needs it. One call, query, header, or guard per block. Omit imports, setup, blank lines, and unrelated branches.
 - Prefer an inline literal for a single clause, header, status code, or config key instead of a fenced block.
 - Never dump full workflow YAML, Terraform, Dockerfile, OpenTelemetry config, or JSON files; keep only the lines that prove the rule.
 - No tutorials or full-app walkthroughs. Replace hostnames, IDs, secrets, and account numbers with placeholders.
@@ -44,4 +45,4 @@ Public repo: paraphrase only. No copied book passages, private lesson text, cred
 
 - Apply a [Humanizer](https://github.com/blader/humanizer) prose pass to changed notes: plain verbs, active voice, no forced triads, no dash chains, no filler.
 - Protect identifiers, inline code, code blocks, numbers, links, and technical distinctions during the edit.
-- Verify heading structure, README links, duplicate rules, fragment length, JSON/YAML parsing where present, and that no source wording was copied.
+- Verify heading structure, README links, duplicate rules, fragment length, bullet-to-fragment alignment, JSON/YAML parsing where present, and that no source wording was copied.

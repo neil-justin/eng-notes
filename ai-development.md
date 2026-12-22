@@ -40,6 +40,7 @@ const safeEmail = maskEmail(req.body.email);
 ```ts
 const ALLOWED_MCP = new Set(["github", "postgres-readonly"]);
 if (!ALLOWED_MCP.has(serverName)) return res.status(403).json({ code: "mcp_not_allowed" });
+if (req.session.externalRead) return res.status(409).json({ code: "approval_required" });
 ```
 - Capture AI use per task: user, tool and model, task summary, input classification, accept or reject decision, commit or PR, and for autonomous agents the commands and tool calls. A prompt hash alone is not an audit trail.
 ```ts
@@ -72,6 +73,3 @@ await user.click(screen.getByRole("button", { name: "Pay" }));
 expect(await screen.findByRole("alert")).toHaveTextContent("Payment already submitted");
 ```
 - When contractors or external contributors use AI, require tool and use approval, input limits, log and deliverable handover, subcontractor flow-down, and end-of-use deletion and credential revocation.
-```bash
-aws iam delete-access-key --user-name <contractor> --access-key-id <key-id>
-```

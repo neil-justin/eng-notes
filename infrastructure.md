@@ -61,8 +61,8 @@ terraform {
 - Run format, init, validate, and plan in CI; exit code `2` means drift, and apply outside CI to limit blast radius.
 ```bash
 terraform fmt -check -recursive
-terraform init -lockfile=readonly
-terraform validate && terraform plan -detailed-exitcode
+terraform init -lockfile=readonly && terraform validate
+terraform plan -detailed-exitcode  # exit 2 = drift; apply outside CI
 ```
 - Pin CLI and provider versions and commit the lockfile; use a read-only lockfile in CI.
 ```bash

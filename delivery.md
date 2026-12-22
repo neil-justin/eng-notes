@@ -11,8 +11,10 @@ on:
 - Pin third-party actions to full commit SHAs; give the workflow read-only default permissions and grant package write only to the publish job.
 ```yaml
 permissions: { contents: read }
-steps:
-  - uses: actions/checkout@0123456789abcdef0123456789abcdef01234567
+jobs:
+  publish:
+    permissions: { packages: write }
+    steps: [{ uses: actions/checkout@0123456789abcdef0123456789abcdef01234567 }]
 ```
 - Run tests in a job that gates build and push: a failing test must prevent the artifact from existing.
 ```yaml
@@ -59,10 +61,10 @@ app.get("/readyz", async (_req, res) => {
 - Roll back by redeploying a previously built artifact by tag or digest; never rebuild old source.
 - Set the app shutdown timeout shorter than the host kill delay, or the host kills in-flight requests before graceful drain finishes.
 ```ts
-process.on("SIGTERM", () => server.close(async () => {
-  await prisma.$disconnect();
-  process.exit(0);
-}));
+process.on("SIGTERM", () => {
+  server.close(async () => { await prisma.$disconnect(); process.exit(0); });
+  setTimeout(() => process.exit(1), SHUTDOWN_TIMEOUT_MS).unref();
+});
 ```
 - Announce retirement with `Deprecation` and `Sunset` headers before removal; they warn clients but do not enforce the cutoff. Keep them off health-check paths.
 ```http
@@ -73,7 +75,8 @@ Sunset: Wed, 31 Dec 2026 23:59:59 GMT
 - Use distinct secrets per environment; one shared repository secret defeats the environment gate.
 - A feature flag needs a kill switch that overrides percentage rollouts, sticky hash-based cohorts, and the flag name in the hash so flags do not correlate.
 ```ts
-const enabled = await unleash.isEnabled("new-checkout", { userId: req.user.id });
+const killed = await unleash.isEnabled("new-checkout.kill", { userId: req.user.id });
+const enabled = !killed && await unleash.isEnabled("new-checkout", { userId: req.user.id });
 if (!unleash.isSynchronized()) return res.status(503).json({ code: "flags_unavailable" });
 ```
 - A deployment gate limits blast radius; it does not prove correctness, so keep tests and a rollback path.

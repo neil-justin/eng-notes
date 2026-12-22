@@ -60,13 +60,14 @@ if (!allowedHosts.has(new URL(target).hostname)) return res.sendStatus(400);
 permissions: { contents: read }
 jobs:
   publish:
+    if: github.event_name == 'push'
     permissions: { packages: write }
 ```
 - Run checks by stage: pre-commit secrets and format, SAST, dependency and image CVE scans, DAST. Local hooks are bypassable with `--no-verify`; branch-protected CI is the authority.
 ```bash
-npx gitleaks detect --no-git && npx eslint . --max-warnings=0
-npx tsc --noEmit && npx vitest run
-npm audit --audit-level=high
+gitleaks detect --no-git && eslint . --max-warnings=0
+semgrep scan --config auto --error .
+trivy fs --exit-code 1 --severity HIGH,CRITICAL .
 ```
 - Scan the built image and fail before push on fixable HIGH or CRITICAL CVEs; sign image digests, not tags, with keyless OIDC. Provenance proves origin, not correctness.
 ```bash

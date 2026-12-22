@@ -23,7 +23,3 @@ await expect(prisma.user.create({ data: { email: "a@example.com" } })).rejects.t
 ```
 - Add an integration test when a database-backed rule exists; add an end-to-end test when an HTTP journey must never break.
 - For a bug fix, first add a test that fails on the current code, then make it pass.
-```ts
-const res = await request(app).post("/orders").send({ sku: "sku-1", quantity: 1 });
-expect(res.status).toBe(201);
-```
