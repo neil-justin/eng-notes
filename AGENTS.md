@@ -13,21 +13,30 @@ Public repo: paraphrase only. No copied book passages, private lesson text, cred
 - `ADD`: a standalone judgment that changes a design, review, or debug decision.
 - `MERGE`: fold new material into an existing rule and replace the old wording; do not append near-duplicates.
 - `SPLIT`: move a distinct cluster into its own domain when it does not fit an existing file or would push that file past its length limit.
-- `SKIP`: theory, definitions, taxonomy, history, motivation, generic benefits, tool recipes, exact prices/versions/commands, repetition.
+- `SKIP`: theory, definitions, taxonomy, history, motivation, generic benefits, vendor walkthroughs, exact prices/versions, repetition.
 - Rewrite affected sections instead of appending; delete any bullet that does not change an action.
+
+## Practice format
+
+- Name headings after tasks or decisions, not concepts or theories.
+- Write each bullet as a procedure: trigger or condition, action, then check or signal. The rule and its verification belong in the same bullet.
+- Keep theory only as a short clause that changes the step; cut definitions, history, taxonomy, and generic benefits.
+- Use TypeScript for application-code examples. Keep SQL, HTTP, YAML, Bash, and Terraform examples in their native syntax.
+- Add a fenced block only when showing the structure is clearer than describing it. There is no snippet quota, and no multi-line example that merely restates a bullet.
+- Put exact literals in inline code. Keep snippets short enough to read on one screen, and replace hostnames, IDs, and secrets with placeholders.
+- Verify syntax where practical. Do not invent thresholds, version behavior, or APIs.
 
 ## Style
 
 - Headings plus terse bullets. No prose paragraphs.
-- One rule per bullet; keep conditions and consequences together only when they form one decision.
+- One procedure per bullet; keep conditions and consequences together only when they form one step.
 - Lead with the action or tradeoff. Cut staged lead-ins, filler, inflated wording, and decorative formatting.
-- Use inline code for exact headers, flags, status codes, commands, and field names; use a fenced block only when code shape is the rule.
-- Keep files scannable: typically no more than 25 bullets, with broad domains capped near 30. Split or prune when a file exceeds that.
+- Keep files scannable: at most 25 bullets normally, with broad domains capped near 30. Code blocks do not count toward the cap.
 - Organize by engineering domain, not by source. No source names, chapter references, or project narration.
 - Keep domain files plain Markdown; update `README.md` when adding, renaming, or removing a domain.
 
 ## Final pass
 
 - Apply a [Humanizer](https://github.com/blader/humanizer) prose pass to changed notes: plain verbs, active voice, no forced triads, no dash chains, no filler.
-- Protect identifiers, inline code, numbers, links, and technical distinctions during the edit.
+- Protect identifiers, inline code, code blocks, numbers, links, and technical distinctions during the edit.
 - Verify heading structure, README links, duplicate rules, and that no source wording was copied.

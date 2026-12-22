@@ -1,12 +1,35 @@
 # Containers
 
-## Images
+## Build the image
 
-- Multi-stage build: SDK stage compiles and publishes; slim runtime stage copies output only.
-- Copy dependency manifests and restore before source; unchanged restore layer stays cached.
-- Pin base image major version, never `latest`.
-- Run as non-root.
-- Use `.dockerignore` to keep build output, `.git`, and local artifacts out of the build context.
-- Prefer slim or distroless runtime: smaller attack surface. No shell means healthchecks probe the app endpoint, not `curl`.
-- Add ICU/tzdata explicitly when locale or time formatting needs them.
-- Secrets are injected at runtime; never copy them, pass as build args, or bake them into layers.
+- Use a multi-stage build: compile in an SDK stage, then copy only build output and production dependencies into a slim runtime stage.
+```dockerfile
+FROM node:24-bookworm-slim AS build
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci
+COPY . .
+RUN npm run build
+
+FROM node:24-bookworm-slim AS runtime
+ENV NODE_ENV=production
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci --omit=dev
+COPY --from=build /app/dist ./dist
+USER node
+CMD ["node", "dist/server.js"]
+```
+- Copy dependency manifests and install before copying source so unchanged dependency layers stay cached.
+- Pin the base image major version, never `latest`, and run as non-root; pin the image digest when rebuilds must be immutable.
+- Keep `.git`, dependency folders, build output, and local env files out of the build context with `.dockerignore`.
+```text
+.git
+node_modules
+dist
+.env*
+Dockerfile*
+```
+- Prefer a slim or distroless runtime to reduce attack surface; with no shell, probe the app endpoint instead of calling `curl`.
+- Add ICU and tzdata explicitly when locale or time formatting depends on them.
+- Inject secrets at runtime; never copy them into the image, pass them as build arguments, or bake them into layers.

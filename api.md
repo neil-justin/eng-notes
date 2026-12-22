@@ -1,20 +1,31 @@
 # API design
 
-## Compatibility & versioning
+## Version and evolve
 
-- Version APIs in the URL path; additive changes stay in the current version, breaking changes get a new version.
-- One OpenAPI document per API version; never mix versions in one spec.
+- Put breaking changes under a new URL path version with its own OpenAPI document; keep compatible fields and endpoints in the current version.
+- Treat the OpenAPI JSON as the contract and the interactive UI as a viewer only; keep API explorers out of production.
 
-## Pagination & idempotency
+## Paginate, retry, and conflict
 
-- Fix a deterministic sort order before slicing pages; cap page size.
-- Make retries safe with an idempotency key: store key, body hash, and response; replay the same body and return conflict for a different body.
+- Before slicing pages, fix a deterministic sort order with a unique tiebreaker and cap page size; unstable ordering duplicates or skips rows.
+- For retryable mutations, require an `Idempotency-Key`; store the key, body hash, and response, replay the same body, and return `409` for a different body.
+```bash
+curl -i -X POST https://api.example.com/payments \
+  -H 'Idempotency-Key: 4c1f0a9e-2c6e-4b7e-9f6d-2f0f4a1c9b21' \
+  -H 'Content-Type: application/json' \
+  -d '{"amountCents":4200,"currency":"USD"}'
+```
 - Let database constraints, conditional updates, and transactions arbitrate concurrent claims; map constraint violations to `409`.
 - Return one error body shape with a stable machine-readable code; never leak stack traces or raw database errors.
+```json
+{
+  "code": "payment_conflict",
+  "message": "Payment already processed",
+  "requestId": "req_01J..."
+}
+```
 
-## Contracts
+## Generate and test the contract
 
-- Generate the API description from route and DTO declarations; hand-written docs drift.
-- The generator documents declared metadata only; annotate request/response schemas and statuses or clients get a weaker contract.
-- The OpenAPI JSON is the contract; interactive UI is only a viewer. Keep API explorers out of production.
-- Test the generated contract artifact for paths, statuses, and schemas.
+- Generate the OpenAPI description from route and DTO declarations; annotate request and response schemas and statuses, or the generated contract is weaker than the API.
+- Test the generated OpenAPI artifact in CI for paths, statuses, and schemas; hand-written docs drift.
