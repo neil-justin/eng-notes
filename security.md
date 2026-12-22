@@ -32,7 +32,8 @@
 
 ## Audit & retention
 
-- Write audit rows in the same transaction as the change, recording who did what to which resource and when; logs are for debugging, not audit.
+- Collect and keep personal data only for a specified purpose and retention period; data you do not store cannot leak or be compelled.
+- Write audit rows atomically with the change, recording who did what to which resource and when; logs are for debugging, not audit.
 - Keep audit rows to identifiers and context; log IDs rather than names or emails, and never copy passwords, tokens, or sensitive free text.
 - Block `UPDATE` and `DELETE` on audit tables with a database trigger; use external append-only storage when you need tamper evidence against database owners.
 - Purge PII from delivery payloads once processed, but keep pending and dead-letter rows.

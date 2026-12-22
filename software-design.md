@@ -2,8 +2,7 @@
 
 ## Priorities
 
-- Optimize for the next change: fix design problems now and invest small amounts continuously; tactical shortcuts compound.
-- Fit changes to existing code into the design instead of patching around it.
+- Optimize for the next change: fix design problems now, invest small amounts continuously, and fit changes to existing code into the design; tactical shortcuts compound.
 - Make important concerns prominent in interfaces, names, and structure; keep minor details out of common paths.
 - Minimize what matters: fewer required parameters, sensible defaults, and concerns contained inside one module.
 - Watch change amplification, high cognitive load, and unknown unknowns; if a reader finds code complex, it is.
@@ -28,8 +27,7 @@
 - Change the contract so common edge cases are normal behavior; make empty or zero a valid state instead of a special flag.
 - Every exception widens the interface; if the module cannot decide how to handle a hard case, callers usually cannot either.
 - Handle failures where they can be resolved: mask recoverable failures at the lowest capable layer, and aggregate related failures at one high-level handler.
-- Fail fast on unrecoverable invariant violations; fake recovery hides the real fault.
-- Never hide failures callers must act on, such as lost messages or unreachable peers.
+- Fail fast on unrecoverable invariant violations, but never hide failures callers must act on, such as lost messages or unreachable peers.
 
 ## Comments, names, and consistency
 

@@ -19,6 +19,8 @@
 ## Performance
 
 - Match the tool to the question: SLO target, load test full path, microbenchmark one method, or counters and traces to explain a failed gate.
+- Report response-time percentiles, not averages; averages hide tail latency, and a fan-out call inherits the slow tail of every dependency.
+- Measure response time at the client, including queueing and network, not only server processing time.
 - CI load tests use fixed load, deterministic seeding, and explicit latency and error thresholds that fail the build.
 - Run microbenchmarks before and after on the same machine, and warm a sleeping target first; a fast isolated method does not prove the endpoint is fast.
 - Check that traffic is flowing before trusting counters or sampled traces; capture whether work is waiting or burning CPU.

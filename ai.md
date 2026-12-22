@@ -26,6 +26,7 @@
 
 - Embed documents and queries with the same embedder; return only matches above a distance threshold, and return empty when nothing clears it.
 - Store embeddings with their text rows in the database you already run; do not recompute per request.
+- Apply the source's access controls, confidentiality, and retention to chunks and embeddings; updates or deletes of the source must update or remove derived index entries.
 - A vector index is a search aid, not a truth source; keep retrieval read-only behind a tool allowlist.
 - Lexical or hash embeddings match overlapping words, not synonyms; keep the embedder swappable and make dimension migrations explicit.
 - Retrieval results do not satisfy grounding checks meant for domain facts.

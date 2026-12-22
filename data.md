@@ -8,9 +8,15 @@
 - Store instants as timezone-aware UTC timestamps, not local wall-clock time.
 - Run breaking changes as expand, backfill and dual-write, switch reads, then contract after old code is gone; never bundle that contract with automatic startup migrations while old instances are live.
 
+## Encoding & evolution
+
+- Persisted and messaged data needs backward and forward compatibility: newer readers must handle older records, and older readers must skip unknown fields. Add fields as optional and never reuse or renumber schema tags.
+
 ## Storage choice
 
 - Choose storage from access patterns: relational for cross-row rules, document for self-contained aggregates, and key-value for key-only lookups.
+- B-tree storage favors read-heavy, in-place updates and range scans; LSM trees favor write throughput but pay in compaction and read amplification.
+- Row-oriented storage fits transactional access to whole records; columnar storage fits analytical scans over few columns and many rows.
 
 ## Identifiers
 
@@ -42,6 +48,7 @@
 
 - Arbitrate concurrent claims with a database constraint, conditional write, or locked transaction; an application pre-check is not a guard.
 - Retry aborted serializable transactions only for transient errors and idempotent work, and reset tracked state between attempts.
+- Snapshot isolation still allows write skew; use serializable isolation or explicit locks when an invariant spans multiple rows.
 - For optimistic concurrency, expose the row version as a strong ETag, require `If-Match`, and reject stale updates with `412`; use `409` for resource conflicts.
 - Claim the scarce target first and take locks in a consistent order; update only when the target is available and the version matches.
 - Emit metrics and cache invalidation only after commit.
