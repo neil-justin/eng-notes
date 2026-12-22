@@ -29,5 +29,11 @@ dist
 Dockerfile*
 ```
 - Prefer a slim or distroless runtime to reduce attack surface; with no shell, probe the app endpoint instead of calling `curl`.
+```dockerfile
+HEALTHCHECK --interval=30s CMD node -e "fetch('http://127.0.0.1:3000/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+```
 - Add ICU and tzdata explicitly when locale or time formatting depends on them.
+```dockerfile
+RUN apt-get update && apt-get install -y --no-install-recommends tzdata libicu72 && rm -rf /var/lib/apt/lists/*
+```
 - Inject secrets at runtime; never copy them into the image, pass them as build arguments, or bake them into layers.

@@ -43,6 +43,9 @@ WHERE id = (SELECT id FROM outbox WHERE state = 'pending' AND available_at <= no
 RETURNING id, fence, payload;
 ```
 - Assume at-least-once delivery: a crash between send and mark duplicates the message, so exactly-once behavior needs receiver idempotency.
+```ts
+await prisma.processedMessage.create({ data: { messageId: message.id } });
+```
 - For long sends, commit a short lease and monotonic fence before the external call; check fence and expiry in the same `UPDATE ... WHERE`, never in a separate application check, because another worker can claim the row in between.
 - Apply the fence to failure accounting and dead-letter moves too; a stale worker must not modify a row it no longer owns.
 ```ts
@@ -53,6 +56,9 @@ const done = await prisma.outbox.updateMany({
 if (done.count === 0) return; // another worker owns the row now
 ```
 - Use database time and a database sequence for expiry and fences, never application clocks or GUIDs.
+```sql
+SELECT nextval('outbox_fence_seq');
+```
 - The lease must exceed the slowest send; too short duplicates work, too long slows crash recovery.
 - Move a message to a dead-letter table after max attempts; never retry a poison message forever.
 ```ts
@@ -72,3 +78,8 @@ await prisma.$transaction([
 SELECT max(now() - created_at) AS oldest_pending_age FROM outbox WHERE state = 'pending';
 ```
 - Persist `traceparent` on async work rows and start the worker activity with that parent to keep one trace across request and delivery.
+```ts
+const carrier: Record<string, string> = {};
+propagation.inject(context.active(), carrier);
+await prisma.outbox.create({ data: { aggregateId, event, payload, traceparent: carrier.traceparent } });
+```

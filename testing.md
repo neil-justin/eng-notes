@@ -13,6 +13,11 @@ it("retries 503 but rejects 400", () => {
 });
 ```
 - Mock only boundaries you do not own, such as clock, network, or payment; never mock your own types.
+```ts
+vi.useFakeTimers();
+vi.setSystemTime(new Date("2026-12-23T00:00:00Z"));
+expect(isExpired(token)).toBe(true);
+```
 - For schema, constraint, or query bugs, use the real database in a container with the same image locally and in CI.
 ```ts
 await prisma.user.create({ data: { email: "a@example.com" } });

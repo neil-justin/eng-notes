@@ -21,6 +21,9 @@ for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
 return fallbackAnswer();
 ```
 - Signal degraded mode in the response contract, and return the original error when input is outside fallback scope; degrade wording, never facts.
+```ts
+return res.status(503).json({ code: "fallback", degraded: true, answer: fallbackAnswer() });
+```
 - Give the client an end-to-end resilience budget: request deadline > outbound total > attempt timeout > inner dependency timeout.
 ```ts
 const completion = await openai.chat.completions.create({ model: OPENAI_MODEL, messages }, { timeout: 8_000, maxRetries: 1 });
@@ -46,6 +49,9 @@ const { usage } = await openai.chat.completions.create({ model: OPENAI_MODEL, me
 await prisma.aiUsage.create({ data: { userId, tokens: usage?.total_tokens ?? 0 } });
 ```
 - Run the rate limiter after routing selects endpoint metadata, or it never fires.
+```ts
+app.post("/ai/chat", resolveEndpoint, rateLimit({ keyGenerator: (req) => req.user.id }), handleChat);
+```
 
 ## Guard inputs, tools, and outputs
 
@@ -76,13 +82,19 @@ expect((await request(app).post("/ai/chat").send({ message: "What time is it?" }
 ## Ground retrieval
 
 - Embed documents and queries with the same embedder; return only matches above a distance threshold, and return empty when nothing clears it.
-- Store embeddings with their text rows in the database you already run; do not recompute per request.
 ```ts
 const [{ embedding }] = (await openai.embeddings.create({ model: EMBEDDING_MODEL, input: query })).data;
 const matches = await prisma.$queryRaw`SELECT id, body FROM documents WHERE tenant_id = ${tenantId} AND embedding <=> ${embedding} < 0.25 LIMIT 5`;
 return matches as Array<{ id: string; body: string }>;
 ```
+- Store embeddings with their text rows in the database you already run; do not recompute per request.
+```ts
+await prisma.document.update({ where: { id: docId }, data: { embedding } });
+```
 - Apply the source's access controls, confidentiality, and retention to chunks and embeddings; updates or deletes of the source must update or remove derived index entries.
+```sql
+DELETE FROM document_chunks WHERE document_id = $1;
+```
 - Use a vector index as a search aid, not a truth source; keep retrieval read-only behind a tool allowlist.
 ```sql
 SELECT id, body

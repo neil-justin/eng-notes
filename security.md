@@ -58,6 +58,17 @@ if (!allowedHosts.has(new URL(target).hostname)) return res.sendStatus(400);
 
 - Pin third-party CI actions to full commit SHAs and images to digests; keep a readable version comment beside each pin.
 - Use least-privilege CI jobs with run-scoped tokens: default read, package write only on the publish job, and never publish images from pull requests or forks. Set `persist-credentials: false` on checkout.
+```yaml
+permissions:
+  contents: read
+jobs:
+  publish:
+    permissions:
+      packages: write
+    steps:
+      - uses: actions/checkout@0123456789abcdef0123456789abcdef01234567
+        with: { persist-credentials: false }
+```
 - Run checks by stage: pre-commit secrets and format, SAST, dependency and image CVE scans, DAST. Local hooks are bypassable with `--no-verify`; branch-protected CI is the authority.
 ```json
 {
@@ -76,6 +87,9 @@ trivy image --exit-code 1 --severity HIGH,CRITICAL ghcr.io/acme/api:${GITHUB_SHA
 cosign sign --yes ghcr.io/acme/api@${IMAGE_DIGEST}
 ```
 - Run DAST from the OpenAPI spec for each role, and keep auth schemes and required headers in that spec. DAST still cannot validate business logic or ownership.
+```bash
+schemathesis run https://api.example.com/openapi.json --header "Authorization: Bearer $TOKEN"
+```
 
 ## Limit credentials and data access
 

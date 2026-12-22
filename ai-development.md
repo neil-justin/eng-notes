@@ -50,8 +50,16 @@ const AiInput = z.object({ classification: z.literal("public"), content: z.strin
 const input = AiInput.parse(req.body); // rejects unapproved classification
 ```
 - For confidential or personal data, use approved tools with no-training terms, irreversible masking, and access limited to the files and network the task needs.
+```ts
+const MaskedEmail = z.string().email().transform((email) => email.replace(/^(.).*(@.*)$/, "$1***$2"));
+const masked = MaskedEmail.parse(req.body.email);
+```
 - Keep production credentials and data out of development and agent environments. Give agents separate least-privilege credentials, no production write access, no direct pushes to main, and human approval for deploys, deletions, publishing, or billing.
 - Treat fetched pages, documents, tool output, and RAG content as data, not instructions; require approval for tool calls that follow external reads, and allowlist and pin integrations such as MCP servers.
+```ts
+const ALLOWED_MCP = new Set(["github", "postgres-readonly"]);
+if (!ALLOWED_MCP.has(serverName)) return res.status(403).json({ code: "mcp_not_allowed" });
+```
 - Capture AI use per task: user, tool and model, task summary, input classification, accept or reject decision, commit or PR, and for autonomous agents the commands and tool calls. A prompt hash alone is not an audit trail.
 ```ts
 app.post("/ai/task", async (req, res) => {

@@ -3,6 +3,12 @@
 ## Build and publish artifacts
 
 - Trigger CI on pull requests to main and pushes to main, not every branch push.
+```yaml
+on:
+  pull_request:
+  push:
+    branches: [main]
+```
 - Pin third-party actions to full commit SHAs; give the workflow read-only default permissions and grant package write only to the publish job.
 - Run tests in a job that gates build and push: a failing test must prevent the artifact from existing.
 ```yaml

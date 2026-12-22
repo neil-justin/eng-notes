@@ -26,6 +26,13 @@ steps:
       aws-region: us-east-1
 ```
 - Remember that the trust policy only permits role assumption; the permission policy bounds what the role can do. Scope resource ARNs and use `*` only where required.
+```json
+{
+  "Effect": "Allow",
+  "Action": ["s3:GetObject"],
+  "Resource": "arn:aws:s3:::<bucket>/<prefix>/*"
+}
+```
 - Give the execution role only image pull, log write, and secret read; the application itself gets no cloud permissions.
 - Set budgets and alarms before spend, with verified recipients and billing-export data rather than estimates.
 
@@ -43,7 +50,13 @@ resource "aws_security_group_rule" "app_from_lb" {
 }
 ```
 - When an L7 load balancer returns `503`, check target health before chasing timeouts; no healthy targets produce `503`.
+```bash
+aws elbv2 describe-target-health --target-group-arn <target-group-arn>
+```
 - A task in `RUNNING` may still be unhealthy or receiving no traffic; check health and `stoppedReason` before redeploying.
+```bash
+aws ecs describe-tasks --cluster <cluster> --tasks <task-arn> --query 'tasks[].{status:lastStatus,reason:stoppedReason}'
+```
 - Keep durable state in a managed database with backups and retention; zero backup retention is for disposable labs only.
 - Generate database credentials into a secret store and inject the connection string at runtime; never bake it into images, templates, outputs, or logs.
 - Serialize startup migrations across replicas with an advisory lock or coordinator; test a rolling deploy for migration races, and remember it does not protect other task races.
@@ -70,6 +83,20 @@ terraform validate
 terraform plan -detailed-exitcode
 ```
 - Pin CLI and provider versions and commit the lockfile; use a read-only lockfile in CI.
+```bash
+terraform providers lock -platform=linux_amd64 -platform=darwin_arm64
+```
 - Ignore fields owned by another process, such as secret environment variables or the deployment image tag, or drift never converges.
+```hcl
+lifecycle {
+  ignore_changes = [task_definition]
+}
+```
 - Fork pull requests without secrets must skip jobs that need live credentials.
+```yaml
+if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+```
 - Import existing resources instead of recreating them; import or remove manually created resources before IaC takes ownership, and clean up artifacts created outside the stack.
+```bash
+terraform import aws_s3_bucket.logs <bucket-name>
+```

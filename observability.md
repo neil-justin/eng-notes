@@ -31,6 +31,9 @@ const sdk = new NodeSDK({
 sdk.start();
 ```
 - Drop user identifiers from logs until redaction and sampling exist; keep high-cardinality values out of metric labels.
+```ts
+const logger = pino({ redact: ["req.headers.authorization", "user.email"] });
+```
 
 ## Set SLOs and alerts
 
@@ -42,7 +45,17 @@ sum(rate(http_requests_total{route!="/healthz",status=~"5.."}[5m]))
 sum(rate(http_requests_total{route!="/healthz"}[5m]))
 ```
 - When the app cannot see failures before requests arrive, add an external synthetic check for sleep, DNS, and TLS; keep probe frequency low enough not to keep idle services awake.
+```bash
+curl -fsS --max-time 5 https://api.example.com/healthz >/dev/null
+```
 - Keep dashboards, alerts, and routing in version control; route by stable labels, leave the default route alone, and include a runbook link and first checks in every alert.
+```yaml
+route:
+  receiver: default
+  routes:
+    - matchers: [severity="critical"]
+      receiver: pager
+```
 - Alert on burn rate over a duration, not single errors; route no-data and query errors separately.
 
 ## Measure performance
@@ -62,6 +75,9 @@ k6 run --vus 20 --duration 30s load-test.js
 ```
 - For a microbenchmark, run before and after on the same machine, warm a sleeping target first, and verify the full endpoint before claiming a win.
 - Before trusting counters or sampled traces, confirm traffic is flowing; capture whether work is waiting or burning CPU.
+```promql
+sum(rate(http_requests_total[5m]))
+```
 
 ## Route telemetry
 
