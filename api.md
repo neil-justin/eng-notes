@@ -2,7 +2,7 @@
 
 ## Version, validate, and publish contracts
 
-- Put breaking changes under a new path version with its own OpenAPI document, and validate request bodies with Zod before the handler.
+- Put breaking changes under a new path version with its own OpenAPI document, and validate request bodies with a schema before the handler.
 ```ts
 const CreatePayment = z.object({
   amountCents: z.number().int().positive(),
@@ -12,6 +12,7 @@ const CreatePayment = z.object({
 const parsed = CreatePayment.safeParse(req.body);
 if (!parsed.success) return res.status(400).json({ code: "invalid_request" });
 ```
+- Generate the API description from route and DTO declarations; annotate request and response schemas and statuses, or the generated contract is weaker than the API.
 - Serve one OpenAPI JSON file per version as the contract; keep interactive explorers out of production.
 ```ts
 const openapiV2 = JSON.parse(readFileSync(new URL("./openapi.v2.json", import.meta.url), "utf8"));
@@ -54,7 +55,7 @@ expect([first.status, replay.status, conflict.status]).toEqual([201, 201, 409]);
 
 ## Paginate and map errors
 
-- Sort by a unique tiebreaker, cap `limit`, and use Prisma cursor pagination with `take: limit + 1`.
+- Sort by a unique tiebreaker, cap `limit`, and use cursor pagination with `take: limit + 1`.
 ```ts
 const limit = Math.min(Number(req.query.limit ?? 50), 100);
 const rows = await prisma.payment.findMany({
@@ -64,10 +65,13 @@ const rows = await prisma.payment.findMany({
 });
 const nextCursor = rows.length > limit ? rows[limit - 1].id : null;
 ```
-- Let database constraints arbitrate concurrent claims; map Prisma unique conflicts to `409` and return one error envelope with no raw database text.
+- Let database constraints and conditional updates arbitrate concurrent claims; map constraint violations to `409`.
 ```ts
 if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
   return res.status(409).json({ code: "conflict", requestId: res.locals.requestId });
 }
+```
+- Return one error body shape with a stable machine-readable code; never leak stack traces or raw database errors.
+```ts
 return res.status(500).json({ code: "internal_error", requestId: res.locals.requestId });
 ```

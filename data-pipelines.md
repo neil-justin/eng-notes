@@ -1,8 +1,8 @@
 # Data pipelines
 
-## Recompute batch partitions
+## Batch jobs
 
-- Make a batch job idempotent per partition: replace only the target day inside one transaction so a rerun never leaves partial output.
+- When a batch job fails, fix the transformation and rerun it over the immutable input; do not patch partial output in place.
 ```sql
 BEGIN;
 DELETE FROM daily_sales WHERE day = $1::date;
@@ -14,11 +14,16 @@ WHERE created_at >= $1::timestamptz AND created_at < $1::timestamptz + interval 
 GROUP BY 1;
 COMMIT;
 ```
-- Bound batch input by time or key range, run it through a workflow scheduler, and sample hot keys before scaling; large shuffles and skewed keys cost more than the compute.
+- Use batch for bounded, latency-tolerant work such as analytics, search-index builds, model training, and backfills; keep it off request and response paths.
+- Before scaling a slow job, sample the key distribution: pre-aggregate, salt, or isolate hot keys to fix skew first.
+- When tuning a multi-stage job, prefer an engine that pipelines operators and keeps intermediate state in memory or local disk instead of materializing every stage.
+- Keep workflow orchestration separate from computation: the scheduler owns dependencies, retries, and backfills; the batch job owns the data transformation.
 
-## Consume streams idempotently
+## Streams
 
-- Commit consumer offsets only after the state change is durable, and dedupe by event ID so redelivery is harmless.
+- When events must be replayable or feed several consumers, publish to a partitioned log and store consumer offsets; use queue-style brokers for task distribution where messages are deleted after acknowledgment.
+- Pick the partition key for ordering: events with the same key must land in one partition; expect no global ordering across partitions.
+- Process a batch, write output durably through an idempotent sink keyed by event ID, then commit offsets; on restart, replay from the last committed offset.
 ```ts
 const OrderEvent = z.object({ id: z.string(), orderId: z.string(), occurredAt: z.coerce.date() });
 
@@ -45,21 +50,22 @@ await consumer.run({
   },
 });
 ```
-
-## Window on event time
-
-- Window by the event's timestamp rather than arrival time, and decide explicitly whether late events update the window or go to a side output.
+- Make stream state recoverable by snapshotting it or replaying the log; test recovery by killing a consumer and resuming from its checkpoint.
+- Window on event timestamps, not processing timestamps; set allowed lateness or watermarks, and emit updates or retractions for late events instead of dropping them silently.
 ```sql
 SELECT date_trunc('minute', occurred_at) AS window_start, count(*) AS order_events
 FROM order_events
 WHERE occurred_at >= $1::timestamptz AND occurred_at < $2::timestamptz
 GROUP BY 1 ORDER BY 1;
 ```
-- Key events by the entity you join on; events with the same key belong in the same partition, and there is no global ordering across partitions.
+- For stream joins, co-partition inputs by join key and define which version of a changing table the join uses; test late and out-of-order events.
+- Apply backpressure so slow consumers slow producers or spill to durable storage; alert on consumer lag as well as broker queue depth.
+- Use log compaction to retain the latest value per key for changelogs and state snapshots; do not use it where the full event history is required.
 
-## Rebuild derived views
+## Integration and correctness
 
-- Treat search indexes, caches, and analytics tables as derived views fed from a log; rebuild a view after a bug instead of repairing rows by hand.
+- Pick one source of truth per fact and treat search indexes, caches, warehouses, and ML features as derived views that can be rebuilt from the log.
+- Feed derived stores from change data capture or an outbox feed rather than application dual writes; consumers apply changes in order and update idempotently.
 ```ts
 const batch = await prisma.outbox.findMany({ where: { publishedAt: null }, orderBy: { id: "asc" }, take: 100 });
 for (const row of batch) {
@@ -67,4 +73,6 @@ for (const row of batch) {
   await prisma.outbox.update({ where: { id: row.id }, data: { publishedAt: new Date() } });
 }
 ```
-- Preserve integrity across derived views with end-to-end request IDs and idempotent consumers; accept that a view may lag, but not that it loses or duplicates effects.
+- Treat timeliness and integrity separately: a derived view may lag, but it must not lose or corrupt data. Preserve integrity with end-to-end request IDs, idempotent writes, and replay.
+- Use asynchronous constraint checks only when the business can tolerate delayed rejection or reversal; keep a synchronous guard when it cannot.
+- Audit derived data by recomputing results or comparing checksums across systems; logs alone do not prove correctness.

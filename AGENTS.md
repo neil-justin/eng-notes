@@ -15,6 +15,7 @@ Public repo: paraphrase only. No copied book passages, private lesson text, cred
 - `SPLIT`: move a distinct cluster into its own domain when it does not fit an existing file or would push that file past its length limit.
 - `SKIP`: theory, definitions, taxonomy, history, motivation, generic benefits, tutorials, exact prices/versions, repetition.
 - Rewrite affected sections instead of appending; delete any bullet that does not change an action.
+- Preserve existing entries during a format rewrite: carry a rule forward unless it is an exact duplicate or contradicted by another entry.
 
 ## Code-first format
 
@@ -25,6 +26,7 @@ Public repo: paraphrase only. No copied book passages, private lesson text, cred
 - Fragments are expected: omit imports, setup, and unrelated boilerplate; show the few calls that make the practice real and the branch that matters.
 - Do not invent helpers or APIs. Call real framework or library methods, or define the helper in the snippet.
 - No tutorials or full-app walkthroughs. Replace hostnames, IDs, secrets, and account numbers with placeholders.
+- Keep prose and headings stack-agnostic: name the pattern or decision, not the library. Protocol and format names such as HTTP, SQL, and OpenAPI are fine when they are the contract. Put concrete framework names in code blocks.
 - Keep snippets short: usually 3-10 lines, with a longer block only when a config or Dockerfile needs the structure to make sense.
 - Verify TypeScript syntax where practical. JSON and YAML must parse; do not invent thresholds, version behavior, or package APIs.
 

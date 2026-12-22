@@ -1,17 +1,19 @@
 # Testing
 
-## Choose the test level
+## Choose and write tests
 
-- Test observable behavior, not internals; pick the lowest level that catches the bug: unit for pure rules, integration for real dependencies, and end-to-end for a critical journey.
+- Test observable behavior, not internals; refactoring private code should not require rewriting tests.
+- Pick the lowest test level that catches the bug: unit for pure rules (milliseconds), integration for real dependencies (seconds), and end-to-end for a critical full journey (minutes). Keep mostly fast unit tests, some integration tests, and few end-to-end tests.
 ```ts
 it("retries 503 but rejects 400", () => {
   expect(canRetry({ status: 503, idempotent: true })).toBe(true);
   expect(canRetry({ status: 429, idempotent: true })).toBe(true);
   expect(canRetry({ status: 400, idempotent: true })).toBe(false);
+  expect(canRetry({ status: 500, idempotent: false })).toBe(false);
 });
 ```
 - Mock only boundaries you do not own, such as clock, network, or payment; never mock your own types.
-- For schema, constraint, or query bugs, run the real database in a container with the same image locally and in CI.
+- For schema, constraint, or query bugs, use the real database in a container with the same image locally and in CI.
 ```ts
 await prisma.user.create({ data: { email: "a@example.com" } });
 await expect(prisma.user.create({ data: { email: "a@example.com" } }))
