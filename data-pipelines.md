@@ -25,11 +25,10 @@ SELECT key, count(*) FROM events GROUP BY key ORDER BY count(*) DESC LIMIT 20;
 await producer.send({ topic: "orders", messages: [{ key: String(orderId), value: JSON.stringify(event) }] });
 ```
 - Process a batch, write output durably through an idempotent sink keyed by event ID, then commit offsets; on restart, replay from the last committed offset.
-```text
-consume batch with auto_commit = false:
-  for each message: apply_once(message) keyed by event id
-  commit offset only after durable output write
-  heartbeat during the batch
+```ts
+await consumer.run({ eachBatchAutoResolve: false, eachBatch: async ({ batch, resolveOffset, heartbeat }) => {
+  for (const m of batch.messages) { await applyOnce(m.value.toString()); resolveOffset(m.offset); await heartbeat(); }
+}});
 ```
 - Make stream state recoverable by snapshotting it or replaying the log; test recovery by killing a consumer and resuming from its checkpoint.
 - Window on event timestamps, not processing timestamps; set allowed lateness or watermarks, and emit updates or retractions for late events instead of dropping them silently.
@@ -51,10 +50,11 @@ kafka-configs.sh --bootstrap-server kafka:9092 --alter --entity-type topics --en
 
 - Pick one source of truth per fact and treat search indexes, caches, warehouses, and ML features as derived views that can be rebuilt from the log.
 - Feed derived stores from change data capture or an outbox feed rather than application dual writes; consumers apply changes in order and update idempotently.
-```text
-on unpublished outbox row in id order:
-  apply change to derived store idempotently
-  mark outbox row published
+```ts
+for (const row of await prisma.outbox.findMany({ where: { publishedAt: null }, orderBy: { id: "asc" }, take: 100 })) {
+  await fetch(`https://search.example.com/orders/_doc/${row.aggregateId}`, { method: "PUT", body: JSON.stringify(row.payload) });
+  await prisma.outbox.update({ where: { id: row.id }, data: { publishedAt: new Date() } });
+}
 ```
 - Treat timeliness and integrity separately: a derived view may lag, but it must not lose or corrupt data. Preserve integrity with end-to-end request IDs, idempotent writes, and replay.
 - Use asynchronous constraint checks only when the business can tolerate delayed rejection or reversal; keep a synchronous guard when it cannot.

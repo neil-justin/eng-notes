@@ -39,11 +39,6 @@ CREATE INDEX ON events (tenant_id, occurred_at DESC);
 - Replace `hash(key) % N` with many fixed partitions or consistent hashing, and move whole partitions when nodes change.
 - A hash does not fix a single hot key; cache, isolate, or split that key with a suffix, then reprofile the shard load.
 - Route requests through a directory, coordination service, or cached partition map; test that stale routes redirect or refresh instead of failing silently.
-```text
-on read(tenant_id):
-  shard ← route_table.lookup(tenant_id)
-  if route is stale: redirect or refresh the map
-```
 - For local secondary indexes, accept scatter-gather reads across shards; for global secondary indexes, accept write fan-out and possible lag. Choose by read/write mix and consistency needs.
 - Use tenant sharding for isolation, export, deletion, residency, or gradual schema rollout; if a tenant outgrows one node, add intra-tenant shards, and group tiny tenants to avoid overhead.
 

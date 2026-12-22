@@ -16,11 +16,10 @@ ALTER TABLE order_items ADD CONSTRAINT order_items_order_fk FOREIGN KEY (order_i
 ```
 - Store instants in timezone-aware UTC columns; convert to local time only at presentation boundaries.
 - For a breaking change, expand, backfill and dual-write, switch reads, then contract after old code is gone; never run the contract step in automatic startup migrations while old instances are live.
-```text
-expand: add total_cents, keep total_legacy, dual-write both
-backfill in bounded batches
-switch reads to total_cents; stop writing total_legacy
-contract only after old code is gone: drop total_legacy
+```sql
+ALTER TABLE orders ADD COLUMN total_cents bigint;
+-- backfill and dual-write; switch reads; after old code is gone:
+ALTER TABLE orders DROP COLUMN total_legacy;
 ```
 - Design persisted and messaged records for backward and forward compatibility: newer readers handle older records, older readers skip unknown fields, and schema tags are never reused or renumbered.
 

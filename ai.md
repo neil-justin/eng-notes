@@ -9,11 +9,12 @@ const args = z.object({ id: z.string().uuid() }).safeParse(JSON.parse(call.funct
 if (!args.success) return { error: args.error.issues[0].message };
 ```
 - Bound the tool-call loop with a maximum round count; on exhaustion return a narrower, deterministic fallback that uses the same query and rules.
-```text
-repeat up to MAX_TOOL_ROUNDS:
-  reply ← openai.chat.completions.create(messages, tools)
-  if no tool call: return reply or fallback_answer()
-  append validated tool result; on exhaustion return fallback_answer()
+```ts
+for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
+  const reply = await openai.chat.completions.create({ model: OPENAI_MODEL, messages, tools });
+  const call = reply.choices[0].message.tool_calls?.[0];
+  if (!call) return reply.choices[0].message.content ?? fallbackAnswer(); messages.push({ role: "tool", tool_call_id: call.id, content: await runTool(call) });
+} return fallbackAnswer();
 ```
 - Signal degraded mode in the response contract, and return the original error when input is outside fallback scope; degrade wording, never facts.
 ```ts

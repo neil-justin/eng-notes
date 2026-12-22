@@ -17,16 +17,15 @@ Public repo: paraphrase only. No copied book passages, private lesson text, cred
 - Rewrite affected sections instead of appending; delete any bullet that does not change an action.
 - Preserve existing entries during a format rewrite: carry a rule forward unless it is an exact duplicate or contradicted by another entry.
 
-## Hybrid concrete-first format
+## Concrete-first format
 
 - Name headings after tasks or decisions, not concepts or theories.
 - In each section, state the trigger and check in one terse bullet, then show the practice in a short real fragment. The fragment carries the detail; prose states only what it cannot show.
 - Keep prose and headings stack-agnostic: name the pattern or decision, not the library. Protocol and format names such as HTTP, SQL, and OpenAPI are fine when they are the contract.
-- Default to concrete fragments in the stack the notes are written for: TypeScript with Express, Prisma, Zod, Vitest, and the OpenAI SDK, plus native SQL, HTTP, YAML, HCL, Dockerfile, or shell when the literal shape is the rule.
-- Use pseudocode only for multi-step flows where a concrete API would obscure order or state, such as retries, idempotency, leases, cache invalidation, or rollouts.
-- House pseudocode uses plain `text` fences: `on <event>:` or a task name to start, `←` for assignment, lowercase `snake_case` names, and keywords such as `if`, `else`, `for each`, `return`, `fail`, `await`, `retry`, and `atomically`. Indentation defines blocks; omit imports, types, braces, and semicolons.
-- Use real framework and library calls; never invent helper names, options, or APIs to shorten a fragment.
-- Keep each fragment short: usually 1-4 content lines, at most 5 for a config shape. One call, query, header, or guard per block. Omit imports, setup, blank lines, and unrelated branches.
+- Write fragments in the stack the notes are for: TypeScript with Express, Prisma, Zod, Vitest, and the OpenAI SDK, plus native SQL, HTTP, YAML, HCL, Dockerfile, or shell when the literal shape is the rule.
+- Every code fence must contain real syntax: a runnable fragment, exact config, or literal file content. Never use pseudocode, arrows, or invented flow syntax.
+- If no real fragment fits in the line limit, leave the bullet prose-only. Do not invent helper names, options, or APIs to manufacture a fragment.
+- Keep each fragment short: usually 1-4 content lines, at most 5 when a loop or config shape needs it. One call, query, header, or guard per block. Omit imports, setup, blank lines, and unrelated branches.
 - Prefer an inline literal for a single clause, header, status code, or config key instead of a fenced block.
 - Never dump full workflow YAML, Terraform, Dockerfile, OpenTelemetry config, or JSON files; keep only the lines that prove the rule.
 - No tutorials or full-app walkthroughs. Replace hostnames, IDs, secrets, and account numbers with placeholders.
