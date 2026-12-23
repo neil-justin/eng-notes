@@ -45,13 +45,19 @@ await prisma.$transaction(async (tx) => {
   await tx.$executeRawUnsafe(migrationSql);
 });
 ```
-- Gate traffic on readiness checks; health checks decide routing, not full application correctness.
+- Keep liveness dependency-free; a database outage must not restart a healthy process, so liveness covers only process and startup checks.
+```ts
+app.get("/healthz", (_req, res) => res.sendStatus(200));
+```
+- Gate traffic and external probes on readiness, returning explicit `503` when a required dependency cannot take work.
 ```ts
 app.get("/readyz", async (_req, res) => {
-  await prisma.$queryRaw`SELECT 1`;
-  res.sendStatus(200);
+  try { await prisma.$queryRaw`SELECT 1`; res.sendStatus(200); }
+  catch { res.sendStatus(503); }
 });
 ```
+- Report each dependency separately with probe timeout, breaker state, and connection-pool saturation; pool saturation is degraded readiness before another call blocks.
+- Fail readiness only for required dependencies; report optional caches as degraded so traffic keeps flowing while the cache is bypassed.
 - Include cold starts, idle sleep, and scale-to-zero when claiming latency or throughput; they are part of the host contract.
 - Record hosting decisions with workload, constraints, chosen and rejected options, cost, and refused promises; never claim SLA, availability, latency, HA, or compliance you have not demonstrated.
 - Know which free-tier limit fails first (time, compute, storage or egress, resource count), whether exhaustion suspends service or starts billing, and whether idle sleep applies.
