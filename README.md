@@ -1,7 +1,5 @@
 # Field Notes
 
-Distilled engineering notes I want within reach.
-
 - [Testing](testing.md)
 - [Containers](containers.md)
 - [Data systems](data.md)
