@@ -47,6 +47,12 @@ aws ecs describe-tasks --cluster <cluster> --tasks <task-arn> --query 'tasks[].{
 - Keep durable state in a managed database with backups and retention; zero backup retention is for disposable labs only.
 - Generate database credentials into a secret store and inject the connection string at runtime; never bake it into images, templates, outputs, or logs.
 - Serialize startup migrations across replicas with an advisory lock or coordinator; test a rolling deploy for migration races, and remember it does not protect other task races.
+- Keep per-caller budgets and other mutable state in shared Postgres or Redis; process memory lets every replica grant the full allowance and resets on deploy.
+- Accept `X-Forwarded-For` and `X-Forwarded-Proto` only from named balancer IPs or CIDRs; install the forwarded-header middleware only when that trust list is non-empty, since empty framework defaults trust every peer.
+```yaml
+ForwardedHeaders__KnownNetworks__0: 10.20.1.0/24
+ForwardedHeaders__KnownNetworks__1: 10.20.2.0/24
+```
 
 ## Manage infrastructure as code
 

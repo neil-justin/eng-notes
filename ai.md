@@ -44,6 +44,11 @@ if ((used._sum.tokens ?? 0) >= DAILY_TOKEN_CAP) return res.status(429).json({ co
 const { usage } = await openai.chat.completions.create({ model: OPENAI_MODEL, messages });
 await prisma.aiUsage.create({ data: { userId, tokens: usage?.total_tokens ?? 0 } });
 ```
+- Store daily token spend in shared storage with one atomic upsert per reply; an in-process counter gives each replica the full daily budget and disappears on deploy.
+```sql
+INSERT INTO "AssistantDailyUsage" ("Caller", "DayUtc", "UsedTokens") VALUES ($1, $2, $3)
+ON CONFLICT ("Caller", "DayUtc") DO UPDATE SET "UsedTokens" = "AssistantDailyUsage"."UsedTokens" + EXCLUDED."UsedTokens";
+```
 - Run the rate limiter after routing selects endpoint metadata, or it never fires.
 ```ts
 app.post("/ai/chat", resolveEndpoint, rateLimit({ keyGenerator: (req) => req.user.id }), handleChat);
