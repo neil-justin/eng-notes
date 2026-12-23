@@ -17,7 +17,7 @@ ALTER TABLE order_items ADD CONSTRAINT order_items_order_fk
 ALTER TABLE invoices ADD CONSTRAINT invoices_order_fk
   FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE RESTRICT;
 ```
-- Store instants in timezone-aware UTC columns; convert to local time only at presentation boundaries.
+- Store instants in timezone-aware UTC columns; convert to local time only for calendar-day boundaries and display.
 - For a breaking change, expand, backfill and dual-write, switch reads, then contract after old code is gone; never run the contract step in automatic startup migrations while old instances are live.
 ```sql
 ALTER TABLE orders ADD COLUMN total_cents bigint;
