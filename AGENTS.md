@@ -23,6 +23,8 @@ Public repo: paraphrase only. No copied book passages, private lesson text, cred
 - In each section, state the trigger and check in one terse bullet, then show the practice in a short real fragment. The fragment carries the detail; prose states only what it cannot show.
 - Keep prose and headings stack-agnostic: name the pattern or decision, not the library. Protocol and format names such as HTTP, SQL, and OpenAPI are fine when they are the contract.
 - Write fragments in the stack the notes are for: TypeScript with Express, Prisma, Zod, Vitest, and the OpenAI SDK, plus native SQL, HTTP, YAML, HCL, Dockerfile, or shell when the literal shape is the rule.
+- Never copy identifiers, table or column names, model names, config keys, environment variables, domain nouns, hostnames, or literal time zones from a consuming project. Use neutral placeholders or generic names.
+- When a source project uses a stack outside the declared stack, translate the behavior to the declared stack or leave the bullet prose-only; never paste the source syntax.
 - Every code fence must contain real syntax: a runnable fragment, exact config, or literal file content. Never use pseudocode, arrows, or invented flow syntax.
 - A fragment must directly demonstrate the immediate bullet's rule. If it covers only a side clause or needs another bullet to make sense, remove it.
 - If no real fragment fits the line limit, leave the bullet prose-only. Do not invent helper names, options, or APIs to manufacture a fragment.
@@ -46,3 +48,4 @@ Public repo: paraphrase only. No copied book passages, private lesson text, cred
 - Apply a [Humanizer](https://github.com/blader/humanizer) prose pass to changed notes: plain verbs, active voice, no forced triads, no dash chains, no filler.
 - Protect identifiers, inline code, code blocks, numbers, links, and technical distinctions during the edit.
 - Verify heading structure, README links, duplicate rules, fragment length, bullet-to-fragment alignment, JSON/YAML parsing where present, and that no source wording was copied.
+- Run an agnostic pass over the diff: no project name, symbol, config key, domain noun, or foreign-stack syntax from a consuming project survives.
