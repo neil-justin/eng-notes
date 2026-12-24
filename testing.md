@@ -21,5 +21,25 @@ expect(isExpired(token)).toBe(true);
 await prisma.user.create({ data: { email: "a@example.com" } });
 await expect(prisma.user.create({ data: { email: "a@example.com" } })).rejects.toMatchObject({ code: "P2002" });
 ```
+- Stub query dependencies and assert on the returned outcome; mock only command boundaries whose side effect must happen, and avoid asserting internal call order that couples tests to implementation.
 - Add an integration test when a database-backed rule exists; add an end-to-end test when an HTTP journey must never break.
+- Keep integration tests independent: each seeds its own data and cleans up with truncate/reset or a rolled-back transaction; never point tests at a shared developer database.
+- In end-to-end tests, wait for observable UI or state instead of fixed sleeps, and fix or quarantine flaky tests rather than masking them with retries.
+```ts
+await expect(page.getByText("Order confirmed")).toBeVisible();
+```
 - For a bug fix, first add a test that fails on the current code, then make it pass.
+
+## Make code testable
+
+- Construct dependencies outside the code under test and inject time, randomness, IDs, config, and external clients; construct plain data directly.
+```ts
+export function isExpired(subscription: Subscription, now: Date): boolean {
+  return now.getTime() > subscription.expiresAt.getTime();
+}
+```
+
+## Allocate testing effort
+
+- Allocate tests by risk and change: money paths, auth, destructive operations, dense branching, and previously broken code; skip getters and trivial mapping.
+- Treat line and branch coverage as a diagnostic for unexecuted code, not a target; use mutation testing on critical modules to check that assertions pin behavior.
