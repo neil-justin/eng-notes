@@ -86,6 +86,11 @@ type PaymentState = { status: "pending" }
   | { status: "failed"; reason: string };
 ```
 - Make similar things look similar and different things look different; do not force a pattern where it does not fit.
+- When each iteration searches another collection, build a hash set or map once before the loop; a per-item scan turns linear work quadratic.
+```ts
+const blocked = new Set(blockedUserIds);
+const visible = posts.filter((post) => !blocked.has(post.authorId));
+```
 - Keep the performance-critical path minimal: move rare cases behind one guard, then measure before and after; revert an optimization that adds complexity without a measured gain.
 ```ts
 if (order.status !== "paid") return handleException(order);
