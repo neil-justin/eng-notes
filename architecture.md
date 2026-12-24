@@ -1,5 +1,13 @@
 # Architecture
 
+## Size before choosing components
+
+- Start with daily active users, daily actions per user, read:write ratio, average payload or row size, retention, and a latency target; divide daily actions by 86,400 for average QPS and plan around three times average for peak.
+- Multiply write QPS by row size for storage growth, include the replication factor, and budget database connections as pod count times pool size; compare network throughput with the host link capacity.
+- Map the largest number to its standard fix: read QPS to caching, write QPS to queueing or batching, storage growth to partitioning or archiving, fan-out latency to precomputation or parallelism; sharding and extra services come last.
+- Decide requirements, numbers, data model, API shape, hot paths, and failure handling in that order, and write each choice as number, component, rejected simpler alternative, and reason; an added queue, cache, or service with no number behind it is decoration.
+- Prefer pull-on-read with cache-aside when reads dominate; write-time fan-out multiplies writes by follower count and is justified only when the numbers force it.
+
 ## Choose service boundaries
 
 - Start with a modular monolith and extract a service only for a concrete trigger: release coupling, a scaling hotspot, or a team boundary; keep boundaries by data ownership, not code size.
