@@ -45,6 +45,7 @@ await prisma.$transaction(async (tx) => {
   await tx.$executeRawUnsafe(migrationSql);
 });
 ```
+- Lower a DNS record's TTL at least one old TTL before a cutover, then verify the new answer before raising it; resolvers keep the old address until their cached TTL expires.
 - Keep liveness dependency-free; a database outage must not restart a healthy process, so liveness covers only process and startup checks.
 ```ts
 app.get("/healthz", (_req, res) => res.sendStatus(200));

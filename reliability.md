@@ -13,6 +13,7 @@ const res = await pRetry(() => fetch("https://payments.example.com/charge", { me
 ```ts
 const breaker = new CircuitBreaker(charge, { timeout: 500, errorThresholdPercentage: 50, resetTimeout: 30_000 });
 ```
+- Reuse outbound connections through a keep-alive pool; each fresh HTTPS connection pays DNS, TCP, and TLS setup before the first request, so per-call clients multiply latency and sockets.
 - Propagate one cancellation token end to end; a deadline without cancellation abandons work without stopping it.
 ```ts
 const controller = new AbortController();

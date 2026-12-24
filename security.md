@@ -52,6 +52,14 @@ const target = z.string().url().parse(req.query.url);
 if (!allowedHosts.has(new URL(target).hostname)) return res.sendStatus(400);
 ```
 
+## Protect traffic in transit
+
+- Keep certificate verification enabled for outbound HTTPS calls; add the internal CA to the trusted roots instead of disabling verification.
+```bash
+NODE_EXTRA_CA_CERTS=/etc/ssl/certs/internal-ca.pem node dist/main.js
+```
+- Terminate TLS at the proxy or load balancer, and treat the hop to the app as its own trust boundary; re-encrypt or isolate it when that network is untrusted.
+
 ## Secure the supply chain
 
 - Pin third-party CI actions to full commit SHAs and images to digests; keep a readable version comment beside each pin.

@@ -36,6 +36,20 @@ const conflict = await request(app).post("/payments").set("Idempotency-Key", "k1
 expect([first.status, replay.status, conflict.status]).toEqual([201, 201, 409]);
 ```
 
+## Return precise HTTP outcomes
+
+- Return `201` with a `Location` header when a request creates a resource, and `204` with no body when a delete succeeds.
+```ts
+const order = await prisma.order.create({ data: parsed.data });
+res.status(201).location(`/orders/${order.id}`).json(order);
+```
+- Keep GET and HEAD read-only; use PUT to replace a whole resource, PATCH for a partial update, and DELETE for removal.
+- Use `ETag` and `If-None-Match` to answer unchanged reads with `304`, and keep authenticated responses `private` or `no-store`.
+```ts
+if (req.header("If-None-Match") === `"${order.version}"`) return res.status(304).end();
+res.set("ETag", `"${order.version}"`).json(order);
+```
+
 ## Paginate and map errors
 
 - Sort by a unique tiebreaker, cap `limit`, and use cursor pagination with `take: limit + 1`.
