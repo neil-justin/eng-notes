@@ -2,6 +2,7 @@
 
 - [Testing](testing.md)
 - [Containers](containers.md)
+- [Data structures](data-structures.md)
 - [Data systems](data.md)
 - [Time and calendars](time.md)
 - [Distributed data](distributed-data.md)
