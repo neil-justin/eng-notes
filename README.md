@@ -1,6 +1,7 @@
 # Eng Notes
 
 - [Testing](testing.md)
+- [Git](git.md)
 - [Containers](containers.md)
 - [Data structures](data-structures.md)
 - [SQL](sql.md)
