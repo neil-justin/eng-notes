@@ -12,7 +12,7 @@ Public repo: paraphrase only. No copied book passages, private lesson text, cred
 
 - `ADD`: a standalone judgment that changes a design, review, or debug decision.
 - `MERGE`: fold new material into an existing rule and replace the old wording; do not append near-duplicates.
-- `SPLIT`: move a distinct cluster into its own domain when it does not fit an existing file or would push that file past its length limit.
+- `SPLIT`: move a distinct cluster into its own domain when it does not fit an existing file or does not belong with the surrounding rules.
 - `SKIP`: theory, definitions, taxonomy, history, motivation, generic benefits, tutorials, exact prices/versions, repetition.
 - Rewrite affected sections instead of appending; delete any bullet that does not change an action.
 - Preserve existing entries during a format rewrite: carry a rule forward unless it is an exact duplicate or contradicted by another entry.
@@ -39,7 +39,7 @@ Public repo: paraphrase only. No copied book passages, private lesson text, cred
 - Headings plus terse bullets and short fragments. No prose paragraphs.
 - One trigger or rule per bullet; let the following fragment carry the detail.
 - Lead with the action or tradeoff. Cut staged lead-ins, filler, inflated wording, and decorative formatting.
-- Keep files scannable: at most 25 bullets normally, with broad domains capped near 30. Code blocks do not count toward the cap.
+- Keep files scannable.
 - Organize by engineering domain, not by source; no source names, chapter references, or project narration.
 - Keep domain files plain Markdown; update `README.md` when adding, renaming, or removing a domain.
 
