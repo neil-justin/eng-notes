@@ -8,6 +8,8 @@
 const pool = readOwnWrites ? primaryPool : replicaPool;
 const order = (await pool.query("SELECT * FROM orders WHERE id = $1", [id])).rows[0];
 ```
+- Route a user's successive reads to the same replica, or require an applied replication position, so results do not move backwards.
+- Place writes that depend on each other in one partition or through one leader so replicas apply them in causal order and replies never appear before their questions.
 ```bash
 psql "$REPLICA_URL" -c "SELECT now() - pg_last_xact_replay_timestamp() AS replay_lag;"
 ```
@@ -87,3 +89,4 @@ CREATE SEQUENCE order_id_seq;
 SELECT nextval('order_id_seq');
 ```
 - Choose eventual consistency only for offline or geo-distributed writes; document how conflicts are detected and resolved, and test that replicas converge.
+- Choose consistency per feature during partitions: reject writes that could double-charge or oversell, and serve possibly stale catalog or session data when availability matters more.

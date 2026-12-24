@@ -17,6 +17,15 @@ SELECT key, count(*) FROM events GROUP BY key ORDER BY count(*) DESC LIMIT 20;
 - When tuning a multi-stage job, prefer an engine that pipelines operators and keeps intermediate state in memory or local disk instead of materializing every stage.
 - Keep workflow orchestration separate from computation: the scheduler owns dependencies, retries, and backfills; the batch job owns the data transformation.
 
+## Queues and workers
+
+- Move slow or failure-prone side effects off the request path: validate synchronously, enqueue the job, and return `202` with a job ID.
+```ts
+const job = await mailQueue.add("order-confirmation", { orderId: order.id });
+res.status(202).json({ jobId: job.id });
+```
+- Use a queue when one worker should handle each job, and pub/sub when every subscriber needs its own copy of an event; acknowledge a job only after its side effect completes, set the visibility timeout above the slowest job, and keep handlers idempotent for redelivery.
+
 ## Streams
 
 - When events must be replayable or feed several consumers, publish to a partitioned log and store consumer offsets; use queue-style brokers for task distribution where messages are deleted after acknowledgment.

@@ -14,6 +14,9 @@ const res = await pRetry(() => fetch("https://payments.example.com/charge", { me
 const breaker = new CircuitBreaker(charge, { timeout: 500, errorThresholdPercentage: 50, resetTimeout: 30_000 });
 ```
 - Reuse outbound connections through a keep-alive pool; each fresh HTTPS connection pays DNS, TCP, and TLS setup before the first request, so per-call clients multiply latency and sockets.
+- Cap queues and concurrency, and shed low-priority work when full; an unbounded backlog grows memory and turns overload into timeouts.
+- Isolate each dependency with a dedicated connection pool or worker limit; one slow dependency can then exhaust only its share of capacity.
+- Cap retries at one layer; retries that multiply across client, gateway, and service outlive deadlines and amplify outages.
 - Propagate one cancellation token end to end; a deadline without cancellation abandons work without stopping it.
 ```ts
 const controller = new AbortController();

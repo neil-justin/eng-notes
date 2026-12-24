@@ -127,6 +127,19 @@ inFlight.set(cacheKey, pending);
 const rows = await pending; // inFlight.delete(cacheKey) after settle
 ```
 
+## Cache at the edge
+
+- Give content-hashed static assets a long `immutable` cache and serve `index.html` with `no-cache`; keep previous hashed files so open sessions can still load chunks during a deploy.
+```nginx
+location /assets/ { add_header Cache-Control "public, max-age=31536000, immutable"; }
+location = /index.html { add_header Cache-Control "no-cache"; }
+```
+- Mark per-user responses `private` or `no-store` and bypass the CDN; only responses identical for every caller belong in a shared cache.
+```http
+Cache-Control: private, no-store
+```
+- Tag cached responses with surrogate keys or version their URLs so one purge can invalidate related objects; avoid enumerating every URL.
+
 ## Transactions and conflicts
 
 - Arbitrate concurrent claims with a database constraint, conditional write, or locked transaction; an application pre-check is not a guard.
