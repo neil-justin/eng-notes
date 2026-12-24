@@ -9,6 +9,7 @@
 - [Data pipelines](data-pipelines.md)
 - [API design](api.md)
 - [Software design](software-design.md)
+- [Node runtime](node-runtime.md)
 - [Delivery](delivery.md)
 - [Observability](observability.md)
 - [Reliability](reliability.md)
