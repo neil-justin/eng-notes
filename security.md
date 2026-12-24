@@ -30,6 +30,20 @@ const passwordHash = await argon2.hash(password, { type: argon2.argon2id });
 if (!["GET", "HEAD", "OPTIONS"].includes(req.method) && req.header("x-csrf-token") !== req.session.csrfToken)
   return res.sendStatus(403);
 ```
+- For a browser-only app that needs immediate logout, keep session data on the server and send an opaque ID in an `HttpOnly`, `Secure`, `SameSite=Lax` cookie.
+```ts
+res.cookie("sid", sessionId, { httpOnly: true, secure: true, sameSite: "lax" });
+```
+- For multiple services or mobile clients, issue short-lived signed access tokens and store refresh tokens server-side; rotate them on use and delete them on logout.
+- Treat a JWT payload as readable: keep secrets and sensitive data out of claims, and verify signature, an explicit algorithm allowlist, issuer, audience, and expiry.
+```ts
+const claims = jwt.verify(token, publicKey, { algorithms: ["RS256"], issuer: "https://auth.example.com", audience: "api.example.com" });
+```
+- Use OAuth2 authorization code with PKCE for user-facing apps and client credentials for service-to-service calls; never ship a client secret in a browser or mobile app, and validate `state` and exact redirect URIs.
+
+## Keep tokens out of URLs
+
+- Send tokens only in headers or cookies; URLs leak into logs, browser history, and referrer headers.
 
 ## Harden HTTP responses
 

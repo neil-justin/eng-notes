@@ -1,5 +1,15 @@
 # API design
 
+## Model resources and URLs
+
+- Name URLs after resources and put the action in the HTTP method: plural collection paths, item paths with an opaque ID, and filters in the query string.
+```ts
+app.get("/orders/:id", async (req, res) => res.json(await prisma.order.findUniqueOrThrow({ where: { id: req.params.id } })));
+```
+- Nest child resources at most one level and only when the child cannot exist without the parent; use a flat collection with a filter when the child is independently addressable.
+- Turn non-CRUD operations into noun sub-resources such as `POST /orders/:id/cancellation`; never let `GET` change state.
+- Use opaque surrogate IDs in URLs; do not expose emails or usernames that can change.
+
 ## Version, validate, and publish contracts
 
 - Put breaking changes under a new path version with its own OpenAPI document, and validate request bodies with a schema before the handler.
@@ -35,6 +45,7 @@ const replay = await request(app).post("/payments").set("Idempotency-Key", "k1")
 const conflict = await request(app).post("/payments").set("Idempotency-Key", "k1").send({ amountCents: 1 });
 expect([first.status, replay.status, conflict.status]).toEqual([201, 201, 409]);
 ```
+- When the client can name the resource, accept a client-supplied unique ID through `PUT` and let a unique constraint make retries idempotent instead of adding an idempotency store.
 
 ## Return precise HTTP outcomes
 
