@@ -19,7 +19,7 @@ git cherry-pick <fix-sha>
 
 - Rebase commits that exist only on your machine or an unshared branch; never rebase commits others may have pulled. If a rewritten branch is already pushed, update it with `--force-with-lease` rather than `--force`.
 ```bash
-git push --force-with-lease origin feature/checkout-retry
+git push --force-with-lease origin topic/example
 ```
 - Squash or reword unpushed commits with interactive rebase before review; open the last few commits for editing.
 ```bash

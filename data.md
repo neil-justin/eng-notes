@@ -130,9 +130,8 @@ const rows = await pending; // inFlight.delete(cacheKey) after settle
 ## Cache at the edge
 
 - Give content-hashed static assets a long `immutable` cache and serve `index.html` with `no-cache`; keep previous hashed files so open sessions can still load chunks during a deploy.
-```nginx
-location /assets/ { add_header Cache-Control "public, max-age=31536000, immutable"; }
-location = /index.html { add_header Cache-Control "no-cache"; }
+```http
+Cache-Control: public, max-age=31536000, immutable
 ```
 - Mark per-user responses `private` or `no-store` and bypass the CDN; only responses identical for every caller belong in a shared cache.
 ```http

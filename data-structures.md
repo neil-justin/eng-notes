@@ -13,8 +13,8 @@ while (head < pending.length) await prisma.job.update({ where: { id: pending[hea
 
 - Represent sparse relationships as adjacency lists or maps; use an adjacency matrix only when the graph is dense or small and edge checks dominate.
 ```ts
-const followers = new Map<string, Set<string>>();
-followers.set("alice", new Set(["bob", "carol"]));
+const links = new Map<string, Set<string>>();
+links.set("node-a", new Set(["node-b", "node-c"]));
 ```
 
 ## Keep the extreme k
