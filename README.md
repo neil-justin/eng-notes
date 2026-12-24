@@ -10,6 +10,7 @@
 - [Distributed data](distributed-data.md)
 - [Data pipelines](data-pipelines.md)
 - [API design](api.md)
+- [Frontend](frontend.md)
 - [Software design](software-design.md)
 - [Architecture](architecture.md)
 - [Node runtime](node-runtime.md)
