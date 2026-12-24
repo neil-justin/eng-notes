@@ -28,7 +28,8 @@ ALTER TABLE orders DROP COLUMN total_legacy;
 
 ## Storage and keys
 
-- Choose storage from access patterns: relational for cross-row rules, document for self-contained aggregates, and key-value for key-only lookups.
+- Choose storage from access patterns: relational by default for cross-row rules and ad-hoc queries, document for self-contained aggregates, key-value for key-only lookups, wide-column for write-heavy preplanned time-series queries, and graph for multi-hop relationships.
+- When a relational workload slows, exhaust indexes, read replicas, caching, and denormalization before adding another datastore; each store adds backups, monitoring, and on-call cost.
 - Use B-tree storage when range scans and in-place updates dominate; use LSM storage when write throughput matters more, and budget for compaction and read amplification.
 - Use row storage for transactional access to whole records; use columnar storage for analytical scans over few columns and many rows.
 - Choose ID shape deliberately: random UUIDs scatter insert-heavy indexes; time-ordered UUIDv7 or Snowflake IDs keep insert locality but leak creation time, and Snowflake adds machine-ID and clock coordination. Sequential integers are compact but guessable, and changing the shape later is costly.
@@ -43,6 +44,20 @@ CREATE INDEX CONCURRENTLY idx_orders_open ON orders (customer_id, created_at DES
 DROP INDEX CONCURRENTLY IF EXISTS idx_orders_status;
 ```
 - A sequential scan can be optimal on small tables; judge plan cost, not index existence.
+- Index foreign key columns used by joins and cascading deletes; Postgres does not create these indexes automatically.
+```sql
+CREATE INDEX idx_invoices_customer_id ON invoices (customer_id);
+```
+- `EXPLAIN ANALYZE` executes the statement; wrap writes in a transaction you roll back, and use plain `EXPLAIN` for unsafe cases.
+```sql
+BEGIN;
+EXPLAIN (ANALYZE, BUFFERS) DELETE FROM sessions WHERE expires_at < now();
+ROLLBACK;
+```
+- Compare estimated rows with actual rows under `EXPLAIN ANALYZE`; a large mismatch means stale statistics, so run `ANALYZE` on the table before trusting the plan.
+```sql
+ANALYZE invoices;
+```
 - For workload tuning, sort aggregate query stats by total and mean time, then tune the queries with the largest total cost.
 ```sql
 SELECT query, total_exec_time, mean_exec_time FROM pg_stat_statements ORDER BY total_exec_time DESC LIMIT 20;
@@ -98,6 +113,12 @@ if (!cached) return res.json(await prisma.order.findMany({ where: { customerId }
 res.json(JSON.parse(cached));
 void prisma.order.findMany({ where: { customerId } }).then((rows) => redis.set(cacheKey, JSON.stringify(rows), { EX: 60 })).catch(() => {});
 ```
+- Give every cache entry a TTL; after a write, delete the cached key rather than updating it. The next read rebuilds from the source, and a missed invalidation costs at most one stale window.
+```ts
+await prisma.product.update({ where: { id }, data: input });
+await redis.del(`product:${id}`);
+```
+- Use write-through only when reads cannot tolerate any staleness and write volume is low; it slows every write and fills the cache with cold entries.
 - Coalesce concurrent cold-key loads in-process; the cache is never the source of truth.
 ```ts
 const inFlight = new Map<string, Promise<unknown>>();
@@ -136,6 +157,7 @@ if (updated.count === 0) return res.status(412).json({ code: "stale_version" });
 ```sql
 SELECT * FROM inventory WHERE sku = $1 FOR UPDATE;
 ```
+- Keep external calls, emails, and in-process jobs outside the transaction; rollback reverses only database writes, so write an outbox row in the transaction and deliver after commit.
 - Emit metrics and cache invalidation only after commit.
 ```ts
 await prisma.$transaction(async (tx) => tx.order.create({ data: order }));
