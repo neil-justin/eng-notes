@@ -25,6 +25,9 @@ await expect(prisma.user.create({ data: { email: "a@example.com" } })).rejects.t
 - Add an integration test when a database-backed rule exists; add an end-to-end test when an HTTP journey must never break.
 - Keep integration tests independent: each seeds its own data and cleans up with truncate/reset or a rolled-back transaction; never point tests at a shared developer database.
 - In end-to-end tests, wait for observable UI or state instead of fixed sleeps, and fix or quarantine flaky tests rather than masking them with retries.
+```ts
+await expect(page.getByText("Saved")).toBeVisible();
+```
 - For a bug fix, first add a test that fails on the current code, then make it pass.
 
 ## Make code testable

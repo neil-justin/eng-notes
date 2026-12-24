@@ -20,6 +20,10 @@ SELECT key, count(*) FROM events GROUP BY key ORDER BY count(*) DESC LIMIT 20;
 ## Queues and workers
 
 - Move slow or failure-prone side effects off the request path: validate synchronously, enqueue the job, and return `202` with a job ID.
+```ts
+const job = await jobQueue.add("process-record", { recordId: input.id });
+res.status(202).json({ jobId: job.id });
+```
 - Use a queue when one worker should handle each job, and pub/sub when every subscriber needs its own copy of an event; acknowledge a job only after its side effect completes, set the visibility timeout above the slowest job, and keep handlers idempotent for redelivery.
 
 ## Streams

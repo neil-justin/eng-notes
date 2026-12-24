@@ -22,7 +22,7 @@ Public repo: paraphrase only. No copied book passages, private lesson text, cred
 - Name headings after tasks or decisions, not concepts or theories.
 - In each section, state the trigger and check in one terse bullet, then show the practice in a short real fragment. The fragment carries the detail; prose states only what it cannot show.
 - Keep prose and headings stack-agnostic: name the pattern or decision, not the library. Protocol and format names such as HTTP, SQL, and OpenAPI are fine when they are the contract.
-- Write fragments in the stack the notes are for: TypeScript with Express, Prisma, Zod, Vitest, and the OpenAI SDK, plus native SQL, HTTP, YAML, HCL, Dockerfile, or shell when the literal shape is the rule.
+- Write fragments in the stack the notes are for: TypeScript with Express, Prisma, Zod, Vitest, and the OpenAI SDK, plus React/TSX for frontend notes, Playwright for end-to-end tests, BullMQ for background jobs, and native SQL, HTTP, YAML, HCL, Dockerfile, or shell when the literal shape is the rule.
 - Never copy identifiers, table or column names, model names, config keys, environment variables, domain nouns, hostnames, or literal time zones from a consuming project. Use neutral placeholders or generic names.
 - When a source project uses a stack outside the declared stack, translate the behavior to the declared stack or leave the bullet prose-only; never paste the source syntax.
 - Every code fence must contain real syntax: a runnable fragment, exact config, or literal file content. Never use pseudocode, arrows, or invented flow syntax.
