@@ -6,6 +6,17 @@
 ```ts
 const hits = await redis.incr(`rate:${userId}`);
 ```
+- Use process IPC only for coordination messages such as shutdown or reload; it sends serialized copies over a pipe and is not a shared data store.
+```ts
+process.send({ type: "shutdown" });
+```
+
+## Avoid saturating the libuv thread pool
+
+- File reads, DNS lookups, hashing, and compression share one small libuv pool, four threads by default; when they slow together while the loop is idle, cap concurrency or raise `UV_THREADPOOL_SIZE` before startup.
+```bash
+UV_THREADPOOL_SIZE=8 node dist/main.js
+```
 
 ## Keep blocking work off the request path
 
@@ -13,4 +24,31 @@ const hits = await redis.incr(`rate:${userId}`);
 ```ts
 const report = await readFile("./report.pdf");
 res.type("application/pdf").send(report);
+```
+
+## Offload CPU-bound JavaScript
+
+- Use worker threads for CPU-bound JavaScript, not file or network I/O; reuse a bounded pool of long-lived workers instead of spawning one per request.
+```ts
+const worker = new Worker("./invoice-total-worker.js");
+worker.postMessage(invoices);
+worker.on("message", (total) => res.json({ total }));
+```
+
+## Stream large payloads
+
+- Stream large files and responses instead of reading the full payload into memory; `readFile` holds the entire size for every request.
+```ts
+await pipeline(createReadStream("./report.pdf"), res);
+```
+- When writing chunks manually, wait for `drain` after `write()` returns false or use `pipeline`; otherwise the writable buffer grows with slow consumers.
+```ts
+if (!res.write(chunk)) await once(res, "drain");
+```
+
+## Yield to the event loop
+
+- A chain of resolved promises stays ahead of I/O callbacks; yield with `setImmediate` between chunks when long work must let timers and sockets run.
+```ts
+await new Promise<void>((resolve) => setImmediate(resolve));
 ```
