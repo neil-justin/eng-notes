@@ -6,6 +6,7 @@
 ```bash
 npx prisma migrate deploy
 ```
+- In CI, fail when the ORM model differs from the committed migration snapshot and lint new migrations for destructive Up operations such as dropping a table or column or deleting rows; require explicit reviewed exceptions and skip Down methods.
 - For any cross-row or uniqueness rule, add a database constraint or unique index; do not rely on an application existence check that concurrent requests can both pass.
 ```sql
 ALTER TABLE orders ADD CONSTRAINT orders_external_id_key UNIQUE (external_id);
