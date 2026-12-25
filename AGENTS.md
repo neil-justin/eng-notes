@@ -15,7 +15,10 @@ Public repo: paraphrase only. No copied book passages, private lesson text, cred
 - `SPLIT`: move a distinct cluster into its own domain when it does not fit an existing file or does not belong with the surrounding rules.
 - `SKIP`: theory, definitions, taxonomy, history, motivation, generic benefits, tutorials, exact prices/versions, repetition.
 - Rewrite affected sections instead of appending; delete any bullet that does not change an action.
-- Preserve existing entries during a format rewrite: carry a rule forward unless it is an exact duplicate or contradicted by another entry.
+- Keep only judgment-level bullets a developer should recall at a glance: decision triggers, defaults, tradeoffs, failure modes, and contracts.
+- Omit derivable rules; keep a short illustrative fragment or command where it helps a developer visualize the bullet.
+- Keep a bullet only if an experienced developer could still get the decision wrong without it.
+- Preserve existing entries during a format rewrite: carry a rule forward unless it is an exact duplicate, contradicted by another entry, or below the judgment bar.
 
 ## Concrete-first format
 

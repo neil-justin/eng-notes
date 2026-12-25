@@ -2,7 +2,7 @@
 
 ## Build the image
 
-- Use a multi-stage build: compile in an SDK stage, then copy only build output and production dependencies into a slim runtime stage.
+- Use a multi-stage build: compile in an SDK stage, copy only output and production dependencies into a slim or distroless runtime.
 ```dockerfile
 FROM node:24-bookworm-slim AS build
 RUN npm ci && npm run build && npm prune --omit=dev
@@ -10,12 +10,12 @@ FROM node:24-bookworm-slim AS runtime
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 ```
-- Copy dependency manifests and install before copying source so unchanged dependency layers stay cached.
+- Copy dependency manifests and install before source so dependency layers stay cached.
 ```dockerfile
 COPY package*.json ./
 RUN npm ci
 ```
-- Pin the base image major version, never `latest`.
+- Pin the base image major or digest, never `latest`.
 ```dockerfile
 FROM node:24-bookworm-slim@sha256:<digest>
 ```
@@ -23,8 +23,7 @@ FROM node:24-bookworm-slim@sha256:<digest>
 ```dockerfile
 USER node
 ```
-- Pin the image digest when rebuilds must be immutable.
-- Keep `.git`, dependency folders, build output, and local env files out of the build context with `.dockerignore`.
+- Exclude `.git`, dependencies, build output, and env files from the build context.
 ```text
 .git
 node_modules
@@ -32,11 +31,9 @@ dist
 .env*
 Dockerfile*
 ```
-- Prefer a slim or distroless runtime to reduce attack surface.
-- With no shell, probe the app endpoint instead of calling `curl`.
-- Add ICU and tzdata explicitly when locale or time formatting depends on them.
+- Without a shell, probe the app endpoint instead of `curl`.
+- Install ICU and tzdata explicitly when locale or time formatting needs them.
 ```dockerfile
 RUN apt-get update && apt-get install -y --no-install-recommends tzdata libicu72 && rm -rf /var/lib/apt/lists/*
 ```
-- Inject secrets at runtime.
-- Never copy secrets into the image, pass them as build arguments, or bake them into layers.
+- Inject secrets at runtime; never copy or bake them into layers.

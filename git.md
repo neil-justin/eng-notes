@@ -2,46 +2,38 @@
 
 ## Undo commits safely
 
-- To undo an unpushed commit, soft-reset the branch one commit back so its changes stay staged.
+- Undo an unpushed commit with a soft reset so changes stay staged.
 ```bash
 git reset --soft HEAD~1
 ```
-- Never reset commits that others have already pulled.
-- To undo a pushed commit, add a revert commit instead of rewriting history.
-- For a merge commit, pass `-m 1` to keep the first parent as the mainline.
+- Never reset commits others have pulled; use a revert commit instead.
+- For merge commits, pass `-m 1` to keep the first parent as mainline.
 ```bash
 git revert -m 1 <merge-sha>
-```
-- Use `git cherry-pick <sha>` to port a single fix to another branch by creating a fresh commit.
-```bash
-git cherry-pick <fix-sha>
 ```
 
 ## Rebase only private work
 
 - Rebase commits that exist only on your machine or an unshared branch.
 - Never rebase commits others may have pulled.
-- Update an already-pushed rewritten branch with `--force-with-lease` rather than `--force`.
+- Update an already-pushed rewritten branch with `--force-with-lease`, not `--force`.
 ```bash
 git push --force-with-lease origin topic/example
-```
-- Squash or reword unpushed commits with interactive rebase before review; open the last few commits for editing.
-```bash
-git rebase -i HEAD~3
 ```
 
 ## Recover lost commits
 
-- After a bad reset, rebase, or deleted branch, find the previous tip in `git reflog` and reset the branch back to that entry.
+- After a bad reset, rebase, or deleted branch, find the previous tip in `git reflog`.
+- Reset the branch to that reflog entry; reflog cannot restore uncommitted changes.
 ```bash
 git reflog
 git reset --hard HEAD@{1}
 ```
-- The reflog is local and cannot restore uncommitted changes.
 
 ## Find the breaking commit
 
-- Use `git bisect run <command>` between a known-good and known-bad commit when a reliable test flips once.
+- Use `git bisect run <command>` when a reliable test flips once between good and bad.
+- A flaky or non-monotone test points to a wrong culprit.
 ```bash
 git bisect start
 git bisect bad HEAD
@@ -49,17 +41,13 @@ git bisect good v1.4.0
 git bisect run npm test
 git bisect reset
 ```
-- A flaky or non-monotone test can point to a wrong culprit.
 
 ## Resolve conflicts
 
-- Check both sides before choosing during a rebase conflict: `ours` refers to the branch receiving the commits and `theirs` to the commit being replayed, reversed from a merge conflict.
-- Enable `rerere` to reuse recorded conflict resolutions across repeated rebases and merges.
-```bash
-git config --global rerere.enabled true
-```
+- During a rebase conflict, `ours` is the branch receiving commits and `theirs` the commit replayed.
+- Merge conflicts reverse those sides.
 
 ## Choose a branching strategy
 
 - Use trunk-based development with short-lived branches and feature flags for a continuously deployed single version.
-- Use GitFlow-style release and hotfix branches when users stay on multiple released versions such as mobile apps, on-prem software, or libraries.
+- Use release and hotfix branches when users stay on multiple released versions such as mobile, on-prem, or libraries.
