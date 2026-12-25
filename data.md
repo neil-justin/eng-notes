@@ -2,7 +2,7 @@
 
 ## Schema changes
 
-- Keep migration files ordered and versioned, and record applied versions in the database.
+- Keep migration files ordered and versioned, record applied versions in the database, and add a new forward migration instead of editing one already applied to a shared database.
 ```bash
 npx prisma migrate deploy
 ```
@@ -44,6 +44,10 @@ CREATE INDEX CONCURRENTLY idx_orders_open ON orders (customer_id, created_at DES
 DROP INDEX CONCURRENTLY IF EXISTS idx_orders_status;
 ```
 - A sequential scan can be optimal on small tables; judge plan cost, not index existence.
+- Give retention cutoffs their own index on the timestamp column; an index keyed first by subject cannot serve a global cutoff delete.
+```sql
+CREATE INDEX CONCURRENTLY idx_events_occurred_at ON events (occurred_at);
+```
 - Index foreign key columns used by joins and cascading deletes; Postgres does not create these indexes automatically.
 ```sql
 CREATE INDEX idx_invoices_customer_id ON invoices (customer_id);
