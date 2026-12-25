@@ -29,6 +29,10 @@ app.get("/openapi/v2.json", (_req, res) => res.json(openapiV2));
 const { body } = await request(app).get("/openapi/v2.json");
 expect(body.paths["/payments"].post.responses).toHaveProperty("201");
 ```
+- Keep a committed OpenAPI baseline and run a breaking-change diff against the current document on every pull request; update the baseline deliberately when a versioned change is accepted.
+```yaml
+- run: oasdiff breaking baseline.json current.json --fail-on ERR
+```
 
 ## Idempotent mutations
 
