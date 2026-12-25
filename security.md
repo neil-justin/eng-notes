@@ -16,6 +16,16 @@ if (!user.roles.includes("admin")) return res.sendStatus(403);
 ```ts
 app.use("/api", rateLimit({ windowMs: 60_000, limit: 120, keyGenerator: (req) => req.user.id }));
 ```
+- Enforce per-subject business quotas in the primary database under one transaction-scoped lock keyed to the subject; process memory and optional caches can diverge or reset, and a general HTTP limiter only caps total traffic.
+```sql
+BEGIN;
+SELECT pg_advisory_xact_lock(hashtext('quota:' || $1));
+SELECT count(*) FROM usage_events WHERE subject_id = $1 AND occurred_at > now() - interval '1 hour';
+INSERT INTO usage_events (id, subject_id, occurred_at) VALUES (gen_random_uuid(), $1, now());
+COMMIT;
+```
+- Recheck count and ownership limits on every write path that can enter the limited state, including updates and moves; checking only creates leaves the update path as a bypass.
+- For a priority hold on scarce resources, require entitlement to predate the release and gate or rate-limit self-enrolment; if anyone can join the priority group before release, the hold is bypassable.
 - Keep stateless token lifetimes short and rotate the signing key to revoke all tokens; fail startup when the signing key is missing instead of falling back to a default.
 ```ts
 if (!process.env.JWT_SECRET) throw new Error("JWT_SECRET is required");
