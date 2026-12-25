@@ -28,6 +28,7 @@ await expect(prisma.user.create({ data: { email: "a@example.com" } })).rejects.t
 ```ts
 await expect(page.getByText("Saved")).toBeVisible();
 ```
+- Test config audits and operational scripts through their CLI or boundary with a fake HTTP server and temporary config files, asserting exit status and failure messages; keep them credential-free so CI runs them on every pull request.
 - For a bug fix, first add a test that fails on the current code, then make it pass.
 
 ## Make code testable
