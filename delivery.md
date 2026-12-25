@@ -40,7 +40,7 @@ on:
 
 ## Run scheduled checks
 
-- Keep slower end-to-end journeys and drift scans in one scheduled workflow with a manual trigger; keep pull-request CI for change-triggered gates only, and avoid duplicating the same scans on two schedules.
+- Keep slower end-to-end journeys, drift scans, load soak or spike profiles, and mutation runs in one scheduled workflow with a manual trigger, uploading each long-run report as an artifact; keep pull-request CI to change-triggered gates and one short load profile, and avoid duplicating the same scans on two schedules.
 - Schedule periodic workflows at an off-minute UTC time, away from other scheduled jobs, and expect queue delay at the top of the hour.
 ```yaml
 on:
@@ -89,6 +89,10 @@ concurrency: { group: config-apply, cancel-in-progress: false }
 ## Release and retire
 
 - Roll back by redeploying a previously built artifact by tag or digest; never rebuild old source.
+- Capture the currently served version before deploying a new immutable tag; abort when readiness does not report one instead of deploying without a rollback target.
+- After deploying a new immutable tag, wait for readiness to report it and run a smoke check; on failure redeploy the previous tag, wait for that version, and still fail the job.
+- Give the rollback workflow an explicit environment input, verify the target tag exists, and wait for readiness to report the rolled-back version.
+- Rehearse rollback on a non-production environment with the same workflow: deploy an earlier immutable tag, verify readiness and smoke, restore the prior tag, and record the tag pairs; never run the drill against production.
 - Set the app shutdown timeout shorter than the host kill delay, or the host kills in-flight requests before graceful drain finishes.
 ```ts
 process.on("SIGTERM", () => {
@@ -103,6 +107,7 @@ Sunset: Wed, 31 Dec 2026 23:59:59 GMT
 ```
 - Keep promotion approval and runtime exposure separate: gates control deployment, feature flags control visibility.
 - Use distinct secrets per environment; one shared repository secret defeats the environment gate.
+- Keep non-secret environment endpoints in environment variables and deploy hooks in environment secrets; fail the job when either is unset rather than skipping smoke or rollback.
 - A feature flag needs a kill switch that overrides percentage rollouts, sticky hash-based cohorts, and the flag name in the hash so flags do not correlate.
 ```ts
 const killed = await unleash.isEnabled("new-checkout.kill", { userId: req.user.id });
