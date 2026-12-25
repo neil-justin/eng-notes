@@ -20,7 +20,7 @@ Public repo: paraphrase only. No copied book passages, private lesson text, cred
 ## Concrete-first format
 
 - Name headings after tasks or decisions, not concepts or theories.
-- In each section, state the trigger and check in one terse bullet, then show the practice in a short real fragment. The fragment carries the detail; prose states only what it cannot show.
+- In each section, state one trigger and one check in a bite-sized bullet, short enough to scan at a glance, then show the practice in a short real fragment. The fragment carries the detail; prose states only what it cannot show.
 - Keep prose and headings stack-agnostic: name the pattern or decision, not the library. Protocol and format names such as HTTP, SQL, and OpenAPI are fine when they are the contract.
 - Write fragments in the stack the notes are for: TypeScript with Express, Prisma, Zod, Vitest, and the OpenAI SDK, plus React/TSX for frontend notes, Playwright for end-to-end tests, BullMQ for background jobs, and native SQL, HTTP, YAML, HCL, Dockerfile, or shell when the literal shape is the rule.
 - Never copy identifiers, table or column names, model names, config keys, environment variables, domain nouns, hostnames, or literal time zones from a consuming project. Use neutral placeholders or generic names.
@@ -37,7 +37,9 @@ Public repo: paraphrase only. No copied book passages, private lesson text, cred
 ## Style
 
 - Headings plus terse bullets and short fragments. No prose paragraphs.
-- One trigger or rule per bullet; let the following fragment carry the detail.
+- One trigger or rule per bite-sized bullet.
+- Split multi-rule run-ons joined by `;` or `and` into separate bullets.
+- Let the following fragment carry the detail.
 - Lead with the action or tradeoff. Cut staged lead-ins, filler, inflated wording, and decorative formatting.
 - Keep files scannable.
 - Organize by engineering domain, not by source; no source names, chapter references, or project narration.
@@ -47,5 +49,5 @@ Public repo: paraphrase only. No copied book passages, private lesson text, cred
 
 - Apply a [Humanizer](https://github.com/blader/humanizer) prose pass to changed notes: plain verbs, active voice, no forced triads, no dash chains, no filler.
 - Protect identifiers, inline code, code blocks, numbers, links, and technical distinctions during the edit.
-- Verify heading structure, README links, duplicate rules, fragment length, bullet-to-fragment alignment, JSON/YAML parsing where present, and that no source wording was copied.
+- Verify heading structure, README links, duplicate rules, bite-sized bullets, fragment length, bullet-to-fragment alignment, JSON/YAML parsing where present, and that no source wording was copied.
 - Run an agnostic pass over the diff: no project name, symbol, config key, domain noun, or foreign-stack syntax from a consuming project survives.

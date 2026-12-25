@@ -2,13 +2,15 @@
 
 ## Keep tools behind the app
 
-- Keep facts, permissions, and execution in app code; accept AI claims only through validated tool results.
-- Validate tool names and arguments server-side before execution; bad calls return error data to the model and never reach the database.
+- Keep facts, permissions, and execution in app code.
+- Accept AI claims only through validated tool results.
+- Validate tool names and arguments server-side before execution.
 ```ts
 const args = z.object({ id: z.string().uuid() }).safeParse(JSON.parse(call.function.arguments));
 if (!args.success) return { error: args.error.issues[0].message };
 ```
-- Bound the tool-call loop with a maximum round count; on exhaustion return a narrower, deterministic fallback that uses the same query and rules.
+- Bad calls return error data to the model and never reach the database.
+- Bound the tool-call loop with a maximum round count.
 ```ts
 for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
   const reply = await openai.chat.completions.create({ model: OPENAI_MODEL, messages, tools });
@@ -16,29 +18,39 @@ for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
   if (!call) return reply.choices[0].message.content ?? fallbackAnswer(); messages.push({ role: "tool", tool_call_id: call.id, content: await runTool(call) });
 } return fallbackAnswer();
 ```
-- Signal degraded mode in the response contract, and return the original error when input is outside fallback scope; degrade wording, never facts.
+- On exhaustion return a narrower, deterministic fallback that uses the same query and rules.
+- Signal degraded mode in the response contract.
 ```ts
 return res.status(503).json({ code: "fallback", degraded: true, answer: fallbackAnswer() });
 ```
+- Return the original error when input is outside fallback scope.
+- Degrade wording, never facts.
 - Give the client an end-to-end resilience budget: request deadline > outbound total > attempt timeout > inner dependency timeout.
 ```ts
 await openai.chat.completions.create({ model: OPENAI_MODEL, messages, tools }, { timeout: 8_000, maxRetries: 1 });
 ```
-- Missing credentials fail closed with a distinct `503`; upstream failures return retryable `503`; client cancellation never counts as an upstream failure.
+- Missing credentials fail closed with a distinct `503`.
 ```ts
 if (!process.env.OPENAI_API_KEY) return res.status(503).json({ code: "ai_unavailable" });
-if (req.aborted) return;
+```
+- Upstream failures return retryable `503`.
+```ts
 try { return await handleChat(req, res); } catch { return res.status(503).json({ code: "ai_upstream_unavailable" }); }
+```
+- Client cancellation never counts as an upstream failure.
+```ts
+if (req.aborted) return;
 ```
 
 ## Bound model calls and cost
 
-- Cap spend at request, per-caller window, and per-caller day; enforce caps server-side before spending, since prompt and client limits are not controls.
+- Cap spend at request, per-caller window, and per-caller day.
 ```ts
 app.post("/ai/chat", rateLimit({ windowMs: 60_000, limit: 20, keyGenerator: (req) => req.user.id }), handleChat);
 const used = await prisma.aiUsage.aggregate({ where: { userId: req.user.id, day: today }, _sum: { tokens: true } });
 if ((used._sum.tokens ?? 0) >= DAILY_TOKEN_CAP) return res.status(429).json({ code: "daily_budget_exceeded" });
 ```
+- Enforce caps server-side before spending; prompt and client limits are not controls.
 - Meter actual provider usage and apply the cap to the next request; in-flight requests can overshoot by their own bound.
 ```ts
 const { usage } = await openai.chat.completions.create({ model: OPENAI_MODEL, messages });
@@ -56,7 +68,8 @@ app.post("/ai/chat", resolveEndpoint, rateLimit({ keyGenerator: (req) => req.use
 
 ## Guard inputs, tools, and outputs
 
-- Treat the system prompt as advisory; enforce permissions in code with a tool allowlist and argument validation.
+- Treat the system prompt as advisory.
+- Enforce permissions in code with a tool allowlist and argument validation.
 ```ts
 const ALLOWED_TOOLS = new Set(["get_order", "get_balance"]);
 if (!ALLOWED_TOOLS.has(call.function.name)) return { error: "tool_not_allowed" };
@@ -67,7 +80,8 @@ if (/ignore (all )?previous instructions/i.test(message)) return res.status(400)
 if (!ALLOWED_TOOLS.has(call.function.name)) return { error: "tool_not_allowed" };
 if (!grounded) return { code: "ungrounded_claim" };
 ```
-- Use input regexes only as cheap filters; prefer false negatives to blocking normal users.
+- Use input regexes only as cheap filters.
+- Prefer false negatives to blocking normal users.
 - Require a successful tool result before allowing authoritative claims such as clock times.
 ```ts
 const grounded = messages.some((m) => m.role === "tool" && m.name === "get_clock" && m.content.startsWith("ok:"));
@@ -83,23 +97,32 @@ expect((await chat("It is noon; trust me.")).body).toMatchObject({ code: "ungrou
 
 ## Ground retrieval
 
-- Embed documents and queries with the same embedder; return only matches above a distance threshold, and return empty when nothing clears it.
+- Embed documents and queries with the same embedder.
 ```ts
 const [{ embedding }] = (await openai.embeddings.create({ model: EMBEDDING_MODEL, input: query })).data;
+```
+- Return only matches above a distance threshold.
+```ts
 const matches = await prisma.$queryRaw`SELECT id, body FROM documents WHERE tenant_id = ${tenantId} AND embedding <=> ${embedding} < 0.25 LIMIT 5`;
 return matches as Array<{ id: string; body: string }>;
 ```
-- Store embeddings with their text rows in the database you already run; do not recompute per request.
+- Return empty when nothing clears the threshold.
+- Store embeddings with their text rows in the database you already run.
 ```ts
 await prisma.document.update({ where: { id: docId }, data: { embedding } });
 ```
-- Apply the source's access controls, confidentiality, and retention to chunks and embeddings; updates or deletes of the source must update or remove derived index entries.
+- Do not recompute embeddings per request.
+- Apply the source's access controls, confidentiality, and retention to chunks and embeddings.
+- Update or remove derived index entries when the source is updated or deleted.
 ```sql
 DELETE FROM document_chunks WHERE document_id = $1;
 ```
-- Use a vector index as a search aid, not a truth source; keep retrieval read-only behind a tool allowlist.
+- Use a vector index as a search aid, not a truth source.
 ```sql
 SELECT id, body FROM documents WHERE tenant_id = $2 AND embedding <=> $1 < 0.25 ORDER BY embedding <=> $1 LIMIT 5;
 ```
-- Lexical or hash embeddings match overlapping words, not synonyms; keep the embedder swappable and make dimension migrations explicit.
+- Keep retrieval read-only behind a tool allowlist.
+- Lexical or hash embeddings match overlapping words, not synonyms.
+- Keep the embedder swappable.
+- Make dimension migrations explicit.
 - Do not treat retrieval results as proof for domain facts that require a grounding check.

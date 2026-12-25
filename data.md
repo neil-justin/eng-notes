@@ -6,7 +6,9 @@
 ```bash
 npx prisma migrate deploy
 ```
-- In CI, fail when the ORM model differs from the committed migration snapshot and lint new migrations for destructive Up operations such as dropping a table or column or deleting rows; require explicit reviewed exceptions and skip Down methods.
+- In CI, fail when the ORM model differs from the committed migration snapshot.
+- Lint new migrations for destructive Up operations such as dropping a table or column or deleting rows.
+- Require explicit reviewed exceptions and skip Down methods.
 - For any cross-row or uniqueness rule, add a database constraint or unique index; do not rely on an application existence check that concurrent requests can both pass.
 ```sql
 ALTER TABLE orders ADD CONSTRAINT orders_external_id_key UNIQUE (external_id);
@@ -31,28 +33,36 @@ ALTER TABLE orders DROP COLUMN total_legacy;
 
 - Choose storage from access patterns: relational by default for cross-row rules and ad-hoc queries, document for self-contained aggregates, key-value for key-only lookups, wide-column for write-heavy preplanned time-series queries, and graph for multi-hop relationships.
 - When a relational workload slows, exhaust indexes, read replicas, caching, and denormalization before adding another datastore; each store adds backups, monitoring, and on-call cost.
-- Use B-tree storage when range scans and in-place updates dominate; use LSM storage when write throughput matters more, and budget for compaction and read amplification.
-- Use row storage for transactional access to whole records; use columnar storage for analytical scans over few columns and many rows.
-- Choose ID shape deliberately: random UUIDs scatter insert-heavy indexes; time-ordered UUIDv7 or Snowflake IDs keep insert locality but leak creation time, and Snowflake adds machine-ID and clock coordination. Sequential integers are compact but guessable, and changing the shape later is costly.
+- Use B-tree storage when range scans and in-place updates dominate.
+- Use LSM storage when write throughput matters more, and budget for compaction and read amplification.
+- Use row storage for transactional access to whole records.
+- Use columnar storage for analytical scans over few columns and many rows.
+- Choose ID shape deliberately: random UUIDs scatter insert-heavy indexes.
+- Time-ordered UUIDv7 or Snowflake IDs keep insert locality but leak creation time, and Snowflake adds machine-ID and clock coordination.
+- Sequential integers are compact but guessable, and changing the shape later is costly.
 
 ## Indexes and queries
 
-- Before adding an index, run `EXPLAIN (ANALYZE, BUFFERS)` on the real query, then keep the index only if the plan uses it; add partial indexes for implied predicates, composite indexes for leading columns, and drop redundant single-column indexes.
+- Before adding an index, run `EXPLAIN (ANALYZE, BUFFERS)` on the real query, then keep the index only if the plan uses it.
 ```sql
 EXPLAIN (ANALYZE, BUFFERS) SELECT id, total_cents FROM orders WHERE customer_id = $1 AND status = 'open';
 SET lock_timeout = '2s';
 CREATE INDEX CONCURRENTLY idx_orders_open ON orders (customer_id, created_at DESC) WHERE status = 'open';
 DROP INDEX CONCURRENTLY IF EXISTS idx_orders_status;
 ```
+- Add partial indexes for implied predicates and composite indexes for leading columns.
+- Drop redundant single-column indexes.
 - A sequential scan can be optimal on small tables; judge plan cost, not index existence.
-- Give retention cutoffs their own index on the timestamp column; an index keyed first by subject cannot serve a global cutoff delete.
+- Give retention cutoffs their own index on the timestamp column.
 ```sql
 CREATE INDEX CONCURRENTLY idx_events_occurred_at ON events (occurred_at);
 ```
-- Index foreign key columns used by joins and cascading deletes; Postgres does not create these indexes automatically.
+- An index keyed first by subject cannot serve a global cutoff delete.
+- Index foreign key columns used by joins and cascading deletes.
 ```sql
 CREATE INDEX idx_invoices_customer_id ON invoices (customer_id);
 ```
+- Postgres does not create these indexes automatically.
 - `EXPLAIN ANALYZE` executes the statement; wrap writes in a transaction you roll back, and use plain `EXPLAIN` for unsafe cases.
 ```sql
 BEGIN;
@@ -68,10 +78,11 @@ ANALYZE invoices;
 SELECT query, total_exec_time, mean_exec_time FROM pg_stat_statements ORDER BY total_exec_time DESC LIMIT 20;
 ```
 - Indexes cost writes and can block creation; benchmark under load and build concurrently outside a transaction on large tables.
-- Diagnose lock waits through activity and lock views; keep transactions short and set lock and statement timeouts.
+- Diagnose lock waits through activity and lock views.
 ```sql
 SELECT pid, wait_event_type, wait_event, query FROM pg_stat_activity WHERE wait_event_type = 'Lock';
 ```
+- Keep transactions short and set lock and statement timeouts.
 
 ## Partitioning and retention
 
@@ -118,11 +129,13 @@ if (!cached) return res.json(await prisma.order.findMany({ where: { customerId }
 res.json(JSON.parse(cached));
 void prisma.order.findMany({ where: { customerId } }).then((rows) => redis.set(cacheKey, JSON.stringify(rows), { EX: 60 })).catch(() => {});
 ```
-- Give every cache entry a TTL; after a write, delete the cached key rather than updating it. The next read rebuilds from the source, and a missed invalidation costs at most one stale window.
+- Give every cache entry a TTL.
+- After a write, delete the cached key rather than updating it.
 ```ts
 await prisma.product.update({ where: { id }, data: input });
 await redis.del(`product:${id}`);
 ```
+- The next read rebuilds from the source, and a missed invalidation costs at most one stale window.
 - Use write-through only when reads cannot tolerate any staleness and write volume is low; it slows every write and fills the cache with cold entries.
 - Coalesce concurrent cold-key loads in-process; the cache is never the source of truth.
 ```ts
@@ -134,14 +147,16 @@ const rows = await pending; // inFlight.delete(cacheKey) after settle
 
 ## Cache at the edge
 
-- Give content-hashed static assets a long `immutable` cache and serve `index.html` with `no-cache`; keep previous hashed files so open sessions can still load chunks during a deploy.
+- Give content-hashed static assets a long `immutable` cache and serve `index.html` with `no-cache`.
 ```http
 Cache-Control: public, max-age=31536000, immutable
 ```
-- Mark per-user responses `private` or `no-store` and bypass the CDN; only responses identical for every caller belong in a shared cache.
+- Keep previous hashed files so open sessions can still load chunks during a deploy.
+- Mark per-user responses `private` or `no-store` and bypass the CDN.
 ```http
 Cache-Control: private, no-store
 ```
+- Only responses identical for every caller belong in a shared cache.
 - Tag cached responses with surrogate keys or version their URLs so one purge can invalidate related objects; avoid enumerating every URL.
 
 ## Transactions and conflicts
@@ -170,10 +185,11 @@ const where = { id: BigInt(req.params.id), version: Number(req.header("If-Match"
 const updated = await prisma.order.updateMany({ where, data: { status: "shipped", version: { increment: 1 } } });
 if (updated.count === 0) return res.status(412).json({ code: "stale_version" });
 ```
-- Claim the scarce target first and take locks in a consistent order; update only when the target is available and the version matches.
+- Claim the scarce target first and take locks in a consistent order.
 ```sql
 SELECT * FROM inventory WHERE sku = $1 FOR UPDATE;
 ```
+- Update only when the target is available and the version matches.
 - Keep external calls, emails, and in-process jobs outside the transaction; rollback reverses only database writes, so write an outbox row in the transaction and deliver after commit.
 - Emit metrics and cache invalidation only after commit.
 ```ts

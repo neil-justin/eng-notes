@@ -8,13 +8,19 @@ on:
   pull_request:
   push: { branches: [main] }
 ```
-- Pin third-party actions to full commit SHAs; give the workflow read-only default permissions and grant package write only to the publish job.
+- Pin third-party actions to full commit SHAs.
+```yaml
+- uses: actions/checkout@0123456789abcdef0123456789abcdef01234567
+```
+- Give the workflow read-only default permissions.
 ```yaml
 permissions: { contents: read }
+```
+- Grant package write only to the publish job.
+```yaml
 jobs:
   publish:
     permissions: { packages: write }
-    steps: [{ uses: actions/checkout@0123456789abcdef0123456789abcdef01234567 }]
 ```
 - Run tests in a job that gates build and push: a failing test must prevent the artifact from existing.
 ```yaml
@@ -36,11 +42,14 @@ on:
     paths: ["config/app.json", "config/provision.py"]
 ```
 - Require checks and branch protection to make CI a merge gate; close admin bypass as more writers arrive.
-- Base dependency and build cache keys on manifests; a cache miss costs time, never correctness. Never cache secrets or trust cached contents as access control.
+- Base dependency and build cache keys on manifests; a cache miss costs time, never correctness.
+- Never cache secrets or trust cached contents as access control.
 
 ## Run scheduled checks
 
-- Keep slower end-to-end journeys, drift scans, load soak or spike profiles, and mutation runs in one scheduled workflow with a manual trigger, uploading each long-run report as an artifact; keep pull-request CI to change-triggered gates and one short load profile, and avoid duplicating the same scans on two schedules.
+- Keep slower end-to-end journeys, drift scans, load soak or spike profiles, and mutation runs in one scheduled workflow with a manual trigger, uploading each long-run report as an artifact.
+- Keep pull-request CI to change-triggered gates and one short load profile.
+- Avoid duplicating the same scans on two schedules.
 - Schedule periodic workflows at an off-minute UTC time, away from other scheduled jobs, and expect queue delay at the top of the hour.
 ```yaml
 on:
@@ -77,13 +86,15 @@ app.get("/readyz", async (_req, res) => {
 - Report each dependency separately with probe timeout, breaker state, and connection-pool saturation; pool saturation is degraded readiness before another call blocks.
 - Fail readiness only for required dependencies; report optional caches as degraded so traffic keeps flowing while the cache is bypassed.
 - Include cold starts, idle sleep, and scale-to-zero when claiming latency or throughput; they are part of the host contract.
-- Record hosting decisions with workload, constraints, chosen and rejected options, cost, and refused promises; never claim SLA, availability, latency, HA, or compliance you have not demonstrated.
+- Record hosting decisions with workload, constraints, chosen and rejected options, cost, and refused promises.
+- Never claim SLA, availability, latency, HA, or compliance you have not demonstrated.
 - Know which free-tier limit fails first (time, compute, storage or egress, resource count), whether exhaustion suspends service or starts billing, and whether idle sleep applies.
-- Apply config from main through a protected environment with its token in an environment secret, non-secret endpoints in variables, serialized runs, and an initial reviewer; treat UI edits as overwritten on the next apply.
+- Apply config from main through a protected environment with its token in an environment secret, non-secret endpoints in variables, serialized runs, and an initial reviewer.
 ```yaml
 environment: config-apply
 concurrency: { group: config-apply, cancel-in-progress: false }
 ```
+- Treat UI edits as overwritten on the next apply.
 - Roll back config by reverting the commit and letting the same apply workflow rewrite the previous state.
 
 ## Release and retire
@@ -108,11 +119,13 @@ Sunset: Wed, 31 Dec 2026 23:59:59 GMT
 - Keep promotion approval and runtime exposure separate: gates control deployment, feature flags control visibility.
 - Use distinct secrets per environment; one shared repository secret defeats the environment gate.
 - Keep non-secret environment endpoints in environment variables and deploy hooks in environment secrets; fail the job when either is unset rather than skipping smoke or rollback.
-- A feature flag needs a kill switch that overrides percentage rollouts, sticky hash-based cohorts, and the flag name in the hash so flags do not correlate.
+- A feature flag needs a kill switch that overrides percentage rollouts.
 ```ts
 const killed = await unleash.isEnabled("new-checkout.kill", { userId: req.user.id });
 const enabled = !killed && await unleash.isEnabled("new-checkout", { userId: req.user.id });
 if (!unleash.isSynchronized()) return res.status(503).json({ code: "flags_unavailable" });
 ```
-- Give each feature flag an expiry date; treat an expired or malformed date as off at runtime and fail CI when a configured flag is past expiry or missing the date.
+- Use sticky hash-based cohorts with the flag name in the hash so flags do not correlate.
+- Give each feature flag an expiry date; treat an expired or malformed date as off at runtime.
+- Fail CI when a configured flag is past expiry or missing the date.
 - A deployment gate limits blast radius; it does not prove correctness, so keep tests and a rollback path.

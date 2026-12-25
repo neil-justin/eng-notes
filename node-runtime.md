@@ -2,7 +2,7 @@
 
 ## Share state across processes
 
-- In a multi-process deployment, module-level maps, counters, and caches are private to each process; keep shared limits, sessions, and counters in a shared store or database.
+- Keep shared limits, sessions, and counters in a shared store or database; module-level maps, counters, and caches are private to each process.
 ```ts
 const hits = await redis.incr(`rate:${userId}`);
 ```
@@ -14,14 +14,14 @@ process.send({ type: "shutdown" });
 
 ## Avoid saturating the shared thread pool
 
-- File reads, DNS lookups, hashing, and compression share one small worker thread pool, four threads by default; when they slow together while the loop is idle, cap concurrency or raise `UV_THREADPOOL_SIZE` before startup.
+- When file reads, DNS lookups, hashing, and compression slow together while the loop is idle, cap concurrency or raise `UV_THREADPOOL_SIZE` before startup; they share one small worker thread pool, four threads by default.
 ```bash
 UV_THREADPOOL_SIZE=8 node dist/main.js
 ```
 
 ## Keep blocking work off the request path
 
-- Blocking calls such as a synchronous file read, password hash, or large parse stall the event loop and every request in that process; use the async API or move CPU-heavy work to a worker or separate service.
+- Use the async API or move CPU-heavy work to a worker or separate service when a blocking call such as a synchronous file read, password hash, or large parse stalls the event loop and every request in that process.
 ```ts
 const payload = await readFile("./data.bin");
 res.type("application/octet-stream").send(payload);
@@ -29,12 +29,13 @@ res.type("application/octet-stream").send(payload);
 
 ## Offload CPU-bound JavaScript
 
-- Use worker threads for CPU-bound JavaScript, not file or network I/O; reuse a bounded pool of long-lived workers instead of spawning one per request.
+- Use worker threads for CPU-bound JavaScript, not file or network I/O.
 ```ts
 const worker = new Worker("./worker.js");
 worker.postMessage(records);
 worker.on("message", (result) => res.json({ result }));
 ```
+- Reuse a bounded pool of long-lived workers instead of spawning one per request.
 
 ## Stream large payloads
 
@@ -49,7 +50,7 @@ if (!res.write(chunk)) await once(res, "drain");
 
 ## Yield to the event loop
 
-- A chain of resolved promises stays ahead of I/O callbacks; yield with `setImmediate` between chunks when long work must let timers and sockets run.
+- Yield with `setImmediate` between chunks when long work must let timers and sockets run; a chain of resolved promises stays ahead of I/O callbacks.
 ```ts
 await new Promise<void>((resolve) => setImmediate(resolve));
 ```

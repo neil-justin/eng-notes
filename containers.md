@@ -15,11 +15,15 @@ COPY --from=build /app/dist ./dist
 COPY package*.json ./
 RUN npm ci
 ```
-- Pin the base image major version, never `latest`, and run as non-root; pin the image digest when rebuilds must be immutable.
+- Pin the base image major version, never `latest`.
 ```dockerfile
 FROM node:24-bookworm-slim@sha256:<digest>
+```
+- Run as non-root.
+```dockerfile
 USER node
 ```
+- Pin the image digest when rebuilds must be immutable.
 - Keep `.git`, dependency folders, build output, and local env files out of the build context with `.dockerignore`.
 ```text
 .git
@@ -28,9 +32,11 @@ dist
 .env*
 Dockerfile*
 ```
-- Prefer a slim or distroless runtime to reduce attack surface; with no shell, probe the app endpoint instead of calling `curl`.
+- Prefer a slim or distroless runtime to reduce attack surface.
+- With no shell, probe the app endpoint instead of calling `curl`.
 - Add ICU and tzdata explicitly when locale or time formatting depends on them.
 ```dockerfile
 RUN apt-get update && apt-get install -y --no-install-recommends tzdata libicu72 && rm -rf /var/lib/apt/lists/*
 ```
-- Inject secrets at runtime; never copy them into the image, pass them as build arguments, or bake them into layers.
+- Inject secrets at runtime.
+- Never copy secrets into the image, pass them as build arguments, or bake them into layers.
