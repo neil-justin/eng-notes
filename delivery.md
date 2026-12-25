@@ -28,6 +28,13 @@ jobs:
 docker pull ghcr.io/acme/api@sha256:<digest>
 ```
 - Treat the registry as the handoff: CI writes, deployment reads, no laptop in the path.
+- Scope workflow path filters to the exact files that own the job; a broad shared directory triggers unrelated applies when sibling docs or tools change.
+```yaml
+on:
+  push:
+    branches: [main]
+    paths: ["config/app.json", "config/provision.py"]
+```
 - Require checks and branch protection to make CI a merge gate; close admin bypass as more writers arrive.
 - Base dependency and build cache keys on manifests; a cache miss costs time, never correctness. Never cache secrets or trust cached contents as access control.
 
@@ -62,6 +69,12 @@ app.get("/readyz", async (_req, res) => {
 - Include cold starts, idle sleep, and scale-to-zero when claiming latency or throughput; they are part of the host contract.
 - Record hosting decisions with workload, constraints, chosen and rejected options, cost, and refused promises; never claim SLA, availability, latency, HA, or compliance you have not demonstrated.
 - Know which free-tier limit fails first (time, compute, storage or egress, resource count), whether exhaustion suspends service or starts billing, and whether idle sleep applies.
+- Apply config from main through a protected environment with its token in an environment secret, non-secret endpoints in variables, serialized runs, and an initial reviewer; treat UI edits as overwritten on the next apply.
+```yaml
+environment: config-apply
+concurrency: { group: config-apply, cancel-in-progress: false }
+```
+- Roll back config by reverting the commit and letting the same apply workflow rewrite the previous state.
 
 ## Release and retire
 
