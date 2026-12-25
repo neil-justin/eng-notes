@@ -49,6 +49,12 @@ aws ecs describe-tasks --cluster <cluster> --tasks <task-arn> --query 'tasks[].{
 - Serialize startup migrations across replicas with an advisory lock or coordinator; test a rolling deploy for migration races, and remember it does not protect other task races.
 - Keep per-caller budgets and other mutable state in shared storage; process memory lets every replica grant the full allowance and resets on deploy.
 - Accept `X-Forwarded-For` and `X-Forwarded-Proto` only from configured proxy addresses or CIDRs; enable forwarded-header handling only when that trust list is non-empty, since empty framework defaults trust every peer.
+- Keep a shared edge cache TTL within the origin's invalidatable fresh window and omit `stale-while-revalidate` at the edge; version-key invalidation never reaches the edge, so a longer entry hides writes.
+```http
+Cache-Control: public, max-age=5, stale-while-revalidate=55
+CDN-Cache-Control: public, max-age=5
+```
+- Compress only public cacheable GET/HEAD responses and send `Vary: Accept-Encoding` so shared caches keep encoded variants apart; leave authenticated and no-store responses uncompressed.
 
 ## Manage infrastructure as code
 
