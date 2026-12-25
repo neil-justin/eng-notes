@@ -31,6 +31,11 @@ COMMIT;
 if (!process.env.JWT_SECRET) throw new Error("JWT_SECRET is required");
 const token = jwt.sign({ sub: user.id }, process.env.JWT_SECRET, { expiresIn: "15m" });
 ```
+- For immediate per-user revocation without server sessions, put a token version in the token and compare it with the stored user version during validation; bump the version to invalidate every token for that user.
+```sql
+SELECT token_version FROM users WHERE id = $1;
+```
+- Rate-limit login attempts per normalized account identifier before password verification, shared across instances, and return `429` with `Retry-After`; counting all attempts avoids leaking whether the account exists.
 - Send bearer tokens over HTTPS only and never log them; hash passwords with a salted slow KDF and verify in constant time.
 ```ts
 const passwordHash = await argon2.hash(password, { type: argon2.argon2id });
