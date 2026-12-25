@@ -30,6 +30,7 @@ if (process.env.OTEL_EXPORTER_OTLP_ENDPOINT) {
 ```ts
 const logger = pino({ redact: ["req.headers.authorization", "user.email"] });
 ```
+- Add an integration test that exercises a request with distinctive personal values and fails if captured logs contain a name, email, password, or token; assert one expected log line so the sink is proven.
 
 ## Set SLOs and alerts
 
