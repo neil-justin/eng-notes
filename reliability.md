@@ -9,6 +9,7 @@ const res = await pRetry(() => fetch("https://payments.example.com/charge", { me
   .then((r) => { if (r.status === 429 || r.status >= 500) throw new Error(`retry ${r.status}`); return r; }),
   { retries: 2, minTimeout: 100, maxTimeout: 500, randomize: true });
 ```
+- Test retry behavior by attempt count, reset callback count, and cancellation during backoff; do not assert exact wall-clock delays, since a timing-only change can survive without a real correctness gap.
 - Open a circuit breaker after repeated failures, fail fast during cooldown, and let one probe through to test recovery.
 ```ts
 const breaker = new CircuitBreaker(charge, { timeout: 500, errorThresholdPercentage: 50, resetTimeout: 30_000 });
