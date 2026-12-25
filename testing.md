@@ -4,6 +4,7 @@
 
 - Test observable behavior, not internals; refactoring private code should not require rewriting tests.
 - Pick the lowest test level that catches the bug: unit for pure rules (milliseconds), integration for real dependencies (seconds), and end-to-end for a critical full journey (minutes). Keep mostly fast unit tests, some integration tests, and few end-to-end tests.
+- For a pure rule with a wide or edge-rich input space, assert an invariant over generated inputs instead of fixed examples; state the rule (ordering, range membership, exactly-one), supply generators for the edge shapes, and build the oracle from the spec rather than the implementation. Keep it in the fast unit suite.
 ```ts
 it("retries 503 but rejects 400", () => {
   expect(canRetry({ status: 503, idempotent: true })).toBe(true);
@@ -43,4 +44,5 @@ export function isActive(period: { endsAt: Date }, now: Date): boolean {
 ## Allocate testing effort
 
 - Allocate tests by risk and change: money paths, auth, destructive operations, dense branching, and previously broken code; skip getters and trivial mapping.
-- Treat line and branch coverage as a diagnostic for unexecuted code, not a target; use mutation testing on critical modules to check that assertions pin behavior.
+- Treat line and branch coverage as a diagnostic for unexecuted code, not a target; run mutation checks on critical pure modules that already have fast deterministic unit coverage, and skip integration-bound, generated, or timing-only code. Record surviving mutants as accepted gaps instead of adding flaky wall-clock assertions.
+- Put a short load profile in pull-request CI and move soak and spike profiles to the scheduled workflow: soak exposes latency drift or leaks over time, spike exposes queue and rejection behavior; give each profile its own thresholds.
