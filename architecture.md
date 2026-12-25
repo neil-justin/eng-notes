@@ -13,6 +13,12 @@
 - Start with a modular monolith and extract a service only for a concrete trigger: release coupling, a scaling hotspot, or a team boundary; keep boundaries by data ownership, not code size.
 - When services are split, give each service its own tables and replace in-process transactions with an outbox or saga plus events; avoid synchronous service chains and shared database schemas that recreate a distributed monolith.
 
+## Enforce boundaries in tests
+
+- Encode layer direction as a unit test over source imports: inner layers cannot import outer layers or framework adapters.
+- Forbid direct wall-clock reads outside the injected clock module; a source scan makes the regression fail on pull request.
+- Keep personal-data field names out of logger templates; a source scan fails on them before they reach production logs.
+
 ## Serve through load balancers
 
 - Use an L4 load balancer for arbitrary TCP with minimal overhead; use an L7 load balancer when routing by path, host, or headers, terminating TLS, or adding cookies.
