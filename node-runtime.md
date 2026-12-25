@@ -6,6 +6,7 @@
 ```ts
 const hits = await redis.incr(`rate:${userId}`);
 ```
+- Set a rate-limit window's expiry atomically with its first increment; separate increment and expire calls can leave a counter without a TTL if the process stops between them.
 - Use process IPC only for coordination messages such as shutdown or reload; it sends serialized copies over a pipe and is not a shared data store.
 ```ts
 process.send({ type: "shutdown" });

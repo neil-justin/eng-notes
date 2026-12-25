@@ -60,6 +60,11 @@ res.status(201).location(`/orders/${order.id}`).json(order);
 if (req.header("If-None-Match") === `"${order.version}"`) return res.status(304).end();
 res.set("ETag", `"${order.version}"`).json(order);
 ```
+- Return `429` when a caller exceeds its rate limit and `503` when the service has no capacity; add `Retry-After` in seconds so a client can wait instead of retrying immediately.
+```http
+HTTP/1.1 429 Too Many Requests
+Retry-After: 30
+```
 
 ## Paginate and map errors
 

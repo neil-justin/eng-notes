@@ -15,6 +15,17 @@ const breaker = new CircuitBreaker(charge, { timeout: 500, errorThresholdPercent
 ```
 - Reuse outbound connections through a keep-alive pool; each fresh HTTPS connection pays DNS, TCP, and TLS setup before the first request, so per-call clients multiply latency and sockets.
 - Cap queues and concurrency, and shed low-priority work when full; an unbounded backlog grows memory and turns overload into timeouts.
+- When capacity is full, let requests wait only in a queue bounded by waiter count and wait time, then shed with `503`; keep the wait inside the request deadline.
+```ts
+if (waiting >= MAX_WAITING) res.status(503).set("Retry-After", "1").end();
+```
+- When replicas share a concurrency cap, hold each admitted slot as a lease with an expiry longer than the request deadline and remove it in `finally`; a crashed process then frees its slot on expiry.
+```ts
+const lease = crypto.randomUUID();
+await redis.zAdd("inflight", { score: Date.now() + LEASE_MS, value: lease });
+try { return await handle(req, res); } finally { await redis.zRem("inflight", lease); }
+```
+- When the shared limiter store is unavailable, fall back to an in-process limit instead of failing open to unlimited, and document that each replica enforces the full limit until the store returns.
 - Isolate each dependency with a dedicated connection pool or worker limit; one slow dependency can then exhaust only its share of capacity.
 - Cap retries at one layer; retries that multiply across client, gateway, and service outlive deadlines and amplify outages.
 - Propagate one cancellation token end to end; a deadline without cancellation abandons work without stopping it.
