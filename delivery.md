@@ -38,6 +38,16 @@ on:
 - Require checks and branch protection to make CI a merge gate; close admin bypass as more writers arrive.
 - Base dependency and build cache keys on manifests; a cache miss costs time, never correctness. Never cache secrets or trust cached contents as access control.
 
+## Run scheduled checks
+
+- Keep slower end-to-end journeys and drift scans in one scheduled workflow with a manual trigger; keep pull-request CI for change-triggered gates only, and avoid duplicating the same scans on two schedules.
+- Schedule periodic workflows at an off-minute UTC time, away from other scheduled jobs, and expect queue delay at the top of the hour.
+```yaml
+on:
+  schedule: [{ cron: "23 1 * * *" }]
+  workflow_dispatch:
+```
+
 ## Deploy and configure
 
 - Read config from the environment at runtime, not from files baked into the image.
@@ -99,4 +109,5 @@ const killed = await unleash.isEnabled("new-checkout.kill", { userId: req.user.i
 const enabled = !killed && await unleash.isEnabled("new-checkout", { userId: req.user.id });
 if (!unleash.isSynchronized()) return res.status(503).json({ code: "flags_unavailable" });
 ```
+- Give each feature flag an expiry date; treat an expired or malformed date as off at runtime and fail CI when a configured flag is past expiry or missing the date.
 - A deployment gate limits blast radius; it does not prove correctness, so keep tests and a rollback path.
