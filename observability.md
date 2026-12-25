@@ -51,7 +51,14 @@ route:
   receiver: default
   routes: [{ matchers: [severity="critical"], receiver: pager }]
 ```
-- Alert on burn rate over a duration, not single errors; route no-data and query errors separately.
+- Alert on burn rate over a duration, not single errors; route query errors separately, and treat missing data as failure on external probes and worker gauges instead of idle traffic.
+```yaml
+noDataState: Alerting
+execErrState: Error
+```
+- Label a rule with an SLO only when that objective exists in the SLO source; use an SLI label for probes and indicators without a target.
+- Validate alert config in CI before apply: every runbook URL must resolve to a checked-in heading anchor, every rule's service must match a notification route, and every rule needs an expression and threshold.
+- Keep one idempotent apply script as the only writer of dashboards, alerts, and routing, and prune rules removed from source only inside the folder that script manages; rules owned in other folders stay untouched.
 
 ## Measure performance
 
