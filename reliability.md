@@ -100,3 +100,14 @@ const carrier: Record<string, string> = {};
 propagation.inject(context.active(), carrier);
 await prisma.outbox.create({ data: { aggregateId, event, payload, traceparent: carrier.traceparent } });
 ```
+
+## Schedule failure drills
+
+- Put the dependency failure modes a service must survive on a recurring CI schedule with a manual trigger, and abort a drill when baseline health already fails.
+```yaml
+on:
+  schedule: [{ cron: "41 4 * * 1" }]
+  workflow_dispatch: {}
+```
+- Drill database loss and a blackholed dependency separately: assert liveness stays up, readiness flips with breaker state, recovery closes the breaker, and a hung call returns `504` inside the deadline.
+- Treat a failed recovery as a failure, not a reason to lengthen waits; record each run with date, trigger, result, and the next review.
