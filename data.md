@@ -177,3 +177,20 @@ await prisma.$transaction(async (tx) => tx.order.create({ data: order }));
 ordersCreated.inc({ status: "paid" });
 await redis.del(cacheKey);
 ```
+
+## Record money in a ledger
+
+- Keep an append-only signed ledger beside mutable payment status; write one row per money movement in the same transaction and derive the remaining balance from the sum.
+```sql
+INSERT INTO ledger_entries (payment_id, kind, amount_cents) VALUES ($1, 'refund', -1000);
+SELECT sum(amount_cents) FROM ledger_entries WHERE payment_id = $1;
+```
+- Store money as `bigint` minor units in the database; never use floating point or mixed minor-unit scales.
+```sql
+ALTER TABLE ledger_entries ADD COLUMN amount_cents bigint NOT NULL;
+```
+- Allow one active payment per parent while keeping terminal history with a partial unique index.
+```sql
+CREATE UNIQUE INDEX payments_active_order_idx ON payments (order_id)
+WHERE status NOT IN ('failed', 'expired');
+```

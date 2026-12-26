@@ -162,7 +162,7 @@ await prisma.$transaction(async (tx) => {
 });
 ```
 - Keep audit rows to identifiers and context; never copy passwords, tokens, or sensitive free text.
-- Block `UPDATE` and `DELETE` on audit tables with a database trigger; use external append-only storage against DB owners.
+- Block `UPDATE` and `DELETE` on audit and money-ledger tables with a database trigger; use external append-only storage against DB owners.
 ```sql
 CREATE TRIGGER audit_no_update BEFORE UPDATE OR DELETE ON audit_log
 FOR EACH ROW EXECUTE FUNCTION raise_audit_immutable();

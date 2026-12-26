@@ -83,3 +83,12 @@ if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P20
 ```ts
 return res.status(500).json({ code: "internal_error", requestId: res.locals.requestId });
 ```
+
+## Handle payments
+
+- Keep card and wallet data out of the API and clients; send the user to a provider-hosted checkout page.
+- Store and compute money in integer minor units with a fixed currency; derive the charge amount on the server and never accept it from the client.
+- Build checkout return URLs from allowlisted server configuration plus the server record id; reject relative URLs and localhost outside local development.
+- Confirm payment from provider state and verify the paid amount and provider reference; a successful redirect or query parameter is not proof.
+- Forward the client `Idempotency-Key` to the provider and store a per-operation key for refunds so retries do not duplicate money movement.
+- Restrict refunds to an authorized role and cap the cumulative refund total at the captured amount under a transaction or lock.

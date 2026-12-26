@@ -30,6 +30,7 @@ export const listCustomerOrders = (customerId: string) =>
 export const listOrdersByStatus = (status: OrderStatus) =>
   prisma.order.findMany({ where: { status }, orderBy: { id: "asc" } });
 ```
+- Keep mutable workflow status behind one transition function; reject illegal moves and let callers observe the new state.
 - If two modules know the same format, protocol, or schema, merge that knowledge into one module.
 - Split by hidden knowledge, not execution order.
 - Extract a helper only if it is understandable without its caller and removes more code than it adds.
