@@ -1,15 +1,13 @@
 # eng-notes
 
-Bite-sized engineering notes.
+Bite-sized engineering notes. One file per topic at repo root.
 
 | File | Topics |
 | --- | --- |
-| distributed.md | Distributed systems, replication, sharding |
-| db-internals.md | Transactions, B-trees, indexes |
-| observability.md | Observability, monitoring |
-| cloud.md | IaC, AWS |
-| system-design.md | System design, CDN |
-| nodejs.md | Node.js runtime |
-| git.md | Git |
-| architecture.md | Software architecture |
-| security.md | OWASP Dev |
+| [cloud.md](cloud.md) | IaC, AWS |
+| [distributed.md](distributed.md) | Distributed systems, replication, sharding |
+| [nodejs.md](nodejs.md) | Node.js runtime |
+| [observability.md](observability.md) | Observability, monitoring |
+| [system-design.md](system-design.md) | System design, CDN |
+
+Other topic files are added once a lesson teaches or corrects a fact.
