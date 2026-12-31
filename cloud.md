@@ -33,6 +33,11 @@
 - Missing state means Terraform thinks it owns nothing; it does not scan AWS to adopt resources, so apply tries to create duplicates or hits name-uniqueness errors.
 - State is the only record of ownership because AWS resources carry no built-in "managed by this config" marker.
 
+## Environments
+
+- Share one template or Terraform config across environments through inputs (CloudFormation parameters, Terraform variables). Duplicated template files drift when only one gets a fix.
+- Give each environment its own stack and its own Terraform state. Shared state causes logical resource name collisions, lets one environment's apply modify or remove another's resources, and makes a destroy hit both environments.
+
 ## Secrets
 
 - Store database passwords and other secrets in AWS Secrets Manager or SSM Parameter Store (SecureString). CloudFormation dynamic references and Terraform data sources fetch them at deploy time.
