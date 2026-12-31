@@ -28,3 +28,9 @@
 - `.tf` files = desired config. **State file** (`terraform.tfstate`) = Terraform's ownership map: declared resource → real AWS ID + attributes.
 - Missing state means Terraform thinks it owns nothing; it does not scan AWS to adopt resources, so apply tries to create duplicates or hits name-uniqueness errors.
 - State is the only record of ownership because AWS resources carry no built-in "managed by this config" marker.
+
+## Shared Terraform state
+
+- Local state files on separate laptops diverge. A teammate with an empty state file runs apply and Terraform creates duplicate resources because it thinks nothing exists.
+- Teams store state in a shared remote backend (for example S3) so every run reads the same ownership map.
+- State locking stops two applies from running against the same state at once and overwriting each other.
