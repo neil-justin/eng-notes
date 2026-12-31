@@ -47,6 +47,12 @@
 - IAM credentials follow least privilege: grant only the actions and resources the deployment needs.
 - CI/CD assumes an IAM role per run (for example GitHub OIDC) and receives short-lived credentials. This avoids storing long-lived AWS access keys in CI secrets.
 
+## CI/CD for IaC
+
+- Pull requests run `terraform plan` (or create a CloudFormation change set) so reviewers see the diff before merge.
+- Production apply runs from the pipeline after a manual approval gate, using the pipeline's scoped IAM role and shared locked state. Laptop apply relies on local state and personal credentials, which risks duplicates and over-privileged access.
+- A scheduled `plan` catches drift from console edits that bypass the pipeline.
+
 ## Shared Terraform state
 
 - Local state files on separate laptops diverge. A teammate with an empty state file runs apply and Terraform creates duplicate resources because it thinks nothing exists.
