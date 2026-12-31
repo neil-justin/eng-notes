@@ -13,6 +13,7 @@
 - **Template** = text file (YAML/JSON) declaring resources.
 - **Stack** = one deployed copy of a template in one account + region. Dev and prod accounts = separate stacks.
 - Failed stack update rolls back to the last working state by default.
+- `DeletionPolicy` controls what stack delete does to a resource: `Retain` keeps it running, `Snapshot` deletes it and keeps a final snapshot, `Delete` is the default.
 - Resource logical IDs let resources reference each other without hardcoded IDs:
   - `!Ref AppSG` = primary ID/name (security-group ID, subnet ID, bucket name).
   - `!GetAtt MyBucket.Arn` = any named attribute (ARN, AvailabilityZone, etc.).
@@ -27,6 +28,7 @@
 - **`terraform plan`** = preview diff (CloudFormation equivalent: change set).
 - **`terraform apply`** = execute changes.
 - Terraform has no automatic rollback. If apply fails halfway, resources already created stay in state. Fix the config and apply again to continue.
+- `lifecycle { prevent_destroy = true }` makes Terraform error on any plan that would destroy the resource.
 - `.tf` files = desired config. **State file** (`terraform.tfstate`) = Terraform's ownership map: declared resource → real AWS ID + attributes.
 - Missing state means Terraform thinks it owns nothing; it does not scan AWS to adopt resources, so apply tries to create duplicates or hits name-uniqueness errors.
 - State is the only record of ownership because AWS resources carry no built-in "managed by this config" marker.
