@@ -37,6 +37,7 @@
 
 - Share one template or Terraform config across environments through inputs (CloudFormation parameters, Terraform variables). Duplicated template files drift when only one gets a fix.
 - Give each environment its own stack and its own Terraform state. Shared state causes logical resource name collisions, lets one environment's apply modify or remove another's resources, and makes a destroy hit both environments.
+- A Terraform module is a directory of `.tf` files reused by calling it with a `source` path. The caller passes input variables and reads results back from outputs.
 
 ## Secrets
 
