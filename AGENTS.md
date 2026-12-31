@@ -14,6 +14,7 @@ Before writing or editing a note, load the `humanizer` skill (`$humanizer`) and 
 ## Persistence
 
 - Update the matching topic note only when a new essential fact is taught, or a misconception is corrected.
+- Do not create a note file or placeholder ahead of lessons. If no essential fact has been taught or corrected yet, that topic file should not exist.
 - Retests, diagnostics, and score updates do not touch this repo.
 - After updating a note, same turn:
   `cd /home/neil/projects/eng-notes && git add <file>.md && git commit -m "notes(<topic>): <summary>" && git push`
