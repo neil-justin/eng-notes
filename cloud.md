@@ -38,6 +38,8 @@
 - Store database passwords and other secrets in AWS Secrets Manager or SSM Parameter Store (SecureString). CloudFormation dynamic references and Terraform data sources fetch them at deploy time.
 - Terraform state stores resource attributes in plaintext JSON, including passwords. Keep state in an encrypted, access-restricted backend and never commit it to git.
 - `sensitive = true` on a Terraform variable hides it in CLI output only. The value still lands in state.
+- IAM credentials follow least privilege: grant only the actions and resources the deployment needs.
+- CI/CD assumes an IAM role per run (for example GitHub OIDC) and receives short-lived credentials. This avoids storing long-lived AWS access keys in CI secrets.
 
 ## Shared Terraform state
 
