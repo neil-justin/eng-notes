@@ -33,6 +33,12 @@
 - Missing state means Terraform thinks it owns nothing; it does not scan AWS to adopt resources, so apply tries to create duplicates or hits name-uniqueness errors.
 - State is the only record of ownership because AWS resources carry no built-in "managed by this config" marker.
 
+## Secrets
+
+- Store database passwords and other secrets in AWS Secrets Manager or SSM Parameter Store (SecureString). CloudFormation dynamic references and Terraform data sources fetch them at deploy time.
+- Terraform state stores resource attributes in plaintext JSON, including passwords. Keep state in an encrypted, access-restricted backend and never commit it to git.
+- `sensitive = true` on a Terraform variable hides it in CLI output only. The value still lands in state.
+
 ## Shared Terraform state
 
 - Local state files on separate laptops diverge. A teammate with an empty state file runs apply and Terraform creates duplicate resources because it thinks nothing exists.
