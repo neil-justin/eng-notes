@@ -1,0 +1,30 @@
+# Cloud / IaC / AWS Notes
+
+## IaC Core Concepts
+
+- **Imperative** = step-by-step script (e.g. loop `run-instances` x3). Re-run duplicates resources.
+- **Declarative** = desired end state (e.g. `count: 3`). Tool compares desired vs current, applies only the gap.
+- **Idempotent** = re-applying same desired state leaves unchanged result (no-op when matched).
+- **Drift** = real infra diverged from declared state (console edits, manual deletes). Next apply reconciles: creates missing, deletes extras.
+- IaC in git gives reviewable history, but the bigger win is reproducible declarative reconciliation.
+
+## AWS CloudFormation
+
+- **Template** = text file (YAML/JSON) declaring resources.
+- **Stack** = one deployed copy of a template in one account + region. Dev and prod accounts = separate stacks.
+- Resource logical IDs let resources reference each other without hardcoded IDs:
+  - `!Ref AppSG` = primary ID/name (security-group ID, subnet ID, bucket name).
+  - `!GetAtt MyBucket.Arn` = any named attribute (ARN, AvailabilityZone, etc.).
+  - IDs resolved at deploy time, so same template works across accounts/regions.
+- **Change set** = CloudFormation preview: add / modify / remove per resource before executing.
+  - Watch `Replacement: True` — means resource is destroyed and recreated.
+  - Replacing stateful resources (RDS) destroys data and causes downtime: snapshot/backup first, test in non-prod.
+
+## Terraform Core
+
+- **Provider block** (`provider "aws"`) tells Terraform which cloud API, region, and credentials to use.
+- **`terraform plan`** = preview diff (CloudFormation equivalent: change set).
+- **`terraform apply`** = execute changes.
+- `.tf` files = desired config. **State file** (`terraform.tfstate`) = Terraform's ownership map: declared resource → real AWS ID + attributes.
+- Missing state means Terraform thinks it owns nothing; it does not scan AWS to adopt resources, so apply tries to create duplicates or hits name-uniqueness errors.
+- State is the only record of ownership because AWS resources carry no built-in "managed by this config" marker.
