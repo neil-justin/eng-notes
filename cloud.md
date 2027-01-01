@@ -46,6 +46,7 @@
 - Terraform variable values live in `.tfvars` files, e.g. `terraform apply -var-file=prod.tfvars`.
 - Give each environment its own stack and Terraform state. Shared state causes logical resource name collisions, lets one environment's apply modify or remove another's resources, and makes a destroy hit both environments.
 - A Terraform module is a directory of `.tf` files reused by calling it with a `source` path. The caller passes input variables and reads results from outputs.
+  - Callers read an output as `module.<name>.<output_name>`, for example `module.app.bucket_name`.
 
 ## Secrets and deployment identity
 
