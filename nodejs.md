@@ -1,6 +1,6 @@
 # Node.js runtime
 
-In short: one JavaScript thread runs callbacks to completion. Microtasks run between callbacks; blocking work belongs in the threadpool, worker threads, or child processes.
+> **In short:** one JavaScript thread runs callbacks to completion. Microtasks run between callbacks; blocking work belongs in the threadpool, worker threads, or child processes.
 
 ## Event loop and async order
 
@@ -30,8 +30,8 @@ console.log("sync");
 
 ## Modules
 
-- CommonJS: `require()` and `module.exports`. Synchronous loading. Cached by resolved filename.
-- ESM: `import` and `export`. Asynchronous loading, top-level await, cached by URL.
+- **CommonJS:** `require()` and `module.exports`. Synchronous loading. Cached by resolved filename.
+- **ESM:** `import` and `export`. Asynchronous loading, top-level await, cached by URL.
 - `package.json` `"type": "module"` makes `.js` ESM. `"commonjs"` or no field makes it CommonJS. `.mjs` is ESM, `.cjs` is CommonJS.
 - A module runs once per process per resolved path. Importers that mutate a shared exported object see each other's changes.
 - `__dirname`, `__filename`, and `require` exist in CommonJS. ESM uses `import.meta.url` and `createRequire`.
@@ -52,6 +52,6 @@ console.log("sync");
 - V8 heap holds JavaScript objects. Buffers and native data live in external memory.
 - `Buffer` is a fixed-length view of raw bytes.
 - Streams process data in chunks instead of loading it all into memory. When `write()` returns `false`, wait for `'drain'` before writing more.
-- Common leaks: growing arrays or maps, listeners and timers never removed, closures retaining large objects.
+- **Common leaks:** growing arrays or maps, listeners and timers never removed, closures retaining large objects.
 - `process.memoryUsage()` reports `rss`, `heapTotal`, `heapUsed`, `external`, and `arrayBuffers`.
 - `--max-old-space-size` sets the V8 heap limit.
