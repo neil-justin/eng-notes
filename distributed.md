@@ -35,17 +35,14 @@
 - **Range partitioning:** contiguous key ranges per shard. Narrow range scans stay on one shard. Sequential keys concentrate writes on the last shard.
 - **Hash partitioning:** shard is `hash(key) mod N`. Load spreads evenly. Range scans hit many shards.
 - Request routing maps a key to a shard through a lookup table or consistent hashing.
-- Cross-shard queries and transactions need coordination. A shard key that keeps related rows together avoids most of them.
 
 ## Rebalancing
 
 - Adding or removing a shard moves a subset of keys to other shards.
 - Consistent hashing places keys and nodes on a ring. Adding a node moves only the range it takes over from its predecessor.
 - **Hotspot:** one shard takes disproportionate load, often from a popular key or sequential keys. Split the hot range or change the key.
-- Resharding without downtime uses dual writes or copy-and-switch so reads and writes continue during the move.
 
 ## Cross-shard operations
 
 - **Two-phase commit:** coordinator asks participants to prepare, then commits if all prepared. Blocks if the coordinator or a participant fails after prepare.
-- **Saga:** sequence of local transactions with compensating actions for rollback. Intermediate states are visible to other readers.
 - Distributed transactions add latency and failure modes. Keeping related data on one shard avoids most cross-shard operations.
