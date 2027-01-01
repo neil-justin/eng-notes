@@ -1,56 +1,59 @@
-# Observability / Monitoring notes
+# Observability and monitoring
 
-## Core concepts
+In short: monitoring alerts on known conditions. Observability answers questions you did not predict, using metrics, logs, and traces.
 
-- Observability: ability to work out a system's internal state from its external outputs.
-- Monitoring: watching known conditions and alerting when they cross thresholds. Good for anticipated failures; observability helps answer questions you did not predict.
-- Telemetry: the data a system emits for monitoring and debugging.
+## Core distinction
+
+- Monitoring: predefined thresholds and known failure modes.
+- Observability: infer internal state from external outputs.
+- Telemetry: all emitted data. Signals: metrics, logs, traces.
 
 ## Signals
 
-- Three main telemetry signals: metrics, logs, traces.
-- Metrics: numeric samples over time, pre-aggregated. Cheap to store and query, good for alerts, dashboards, and trends.
-- Logs: timestamped records of discrete events. Detailed, expensive to store and search at high volume.
-- Traces: path of one request across services, built from spans.
-- Choose by question: metrics for "is error rate rising", logs for "what happened in this event", traces for "where did this request spend time".
+| Signal | What it is | Best for | Cost |
+| --- | --- | --- | --- |
+| Metrics | Numeric samples over time | Trends, dashboards, alerts | Low |
+| Logs | Timestamped event records | Exact event details | High at volume |
+| Traces | Request path across services, built from spans | Finding slow or failing hop | Medium |
 
 ## Metrics
 
-- Counter: total that only increases, e.g. requests total. Query its rate or increase over a window; a restart resets it.
-- Gauge: current value that goes up and down, e.g. memory in use, queue depth.
-- Histogram: counts observations in buckets, e.g. request duration. Compute percentiles from the buckets.
-- Cardinality: number of unique label combinations. Every new combination is a new time series, so labels like user ID or request ID explode storage and cost. Keep high-cardinality values in logs or traces.
-- Aggregating averages of averages is wrong; compute from raw counts. Percentiles from separate instances cannot be combined by averaging.
-- Metric names and labels should stay low and bounded: service, method, route, status code class.
+- Counter: only increases. Query rate or increase; resets on restart.
+- Gauge: current value, goes up and down. Example: memory in use.
+- Histogram: observations in buckets. Percentiles come from buckets.
+- Cardinality: unique label combinations. Each new combination is a new time series.
+- High-cardinality labels such as user ID or request ID explode storage and cost. Keep them in logs or traces.
+- Keep labels low and bounded: service, method, route, status code class.
+- Never average percentiles or averages of averages. Compute from raw counts.
 
-## Monitoring and alerting
+## Alerting
 
-- SLI: a measured signal of service health, e.g. success rate, latency, throughput.
-- SLO: target for an SLI over a window, e.g. 99.9% of requests succeed in 30 days.
-- Error budget: allowed failure from the SLO (100% minus SLO). Spending it fast means pause risky changes and fix reliability.
-- Alert on symptoms users feel, such as error rate or latency. Cause metrics like high CPU belong on dashboards.
-- Every page should be urgent and actionable. Noisy non-actionable alerts cause alert fatigue, so responders start ignoring pages.
-- Burn-rate alerts compare error budget spend over windows and catch both fast and slow failures.
+- SLI: measured health signal, such as success rate or latency.
+- SLO: target for an SLI over a window, such as 99.9% over 30 days.
+- Error budget: 100% minus SLO. Burn it fast and you pause risky changes.
+- Alert on user-visible symptoms: error rate, latency. Put cause metrics such as high CPU on dashboards.
+- Every page must be urgent and actionable. Noisy pages cause alert fatigue.
+- Burn-rate alerts compare budget spend over windows and catch fast and slow failures.
 - Dashboards start with SLIs and error budget, then drill into service and instance detail.
 
 ## Tracing
 
-- Span: one timed operation, such as an HTTP call or DB query, with start time, duration, status, and attributes.
-- Trace: a tree of spans for one request, linked by parent span ID.
-- Context propagation: pass trace ID and span ID in request headers or message metadata so each service appends to the same trace.
-- Sampling keeps a subset of traces to control cost. Head sampling decides at request start; tail sampling decides after the trace finishes, so errors and slow traces can be kept.
-- A trace shows which hop is slow or failing; span attributes and events show details of that hop.
+- Span: one timed operation with start, duration, status, and attributes.
+- Trace: tree of spans for one request, linked by parent span ID.
+- Context propagation: pass trace ID and span ID in headers or message metadata.
+- Head sampling decides at request start. Tail sampling decides after the trace ends, so slow or failed traces can be kept.
+- A trace shows the slow or failing hop. Span attributes and events show details of that hop.
 
 ## Logs
 
-- Structured logs use key-value fields, usually one JSON object per line, so tools can filter and group by field.
-- Include trace ID and span ID in log lines to jump between traces and logs for the same request.
-- Log levels: DEBUG is for development, INFO for normal events, WARN for recoverable issues, ERROR for failures needing attention.
-- Never log secrets, tokens, passwords, or personal data; redact at the source.
+- Structured logs: one JSON object per line, key-value fields. Tools can filter and group by field.
+- Include trace ID and span ID to jump between logs and traces.
+- Levels: DEBUG development, INFO normal, WARN recoverable, ERROR needs attention.
+- Never log secrets, tokens, passwords, or personal data. Redact at source.
 
-## Debugging with telemetry
+## Debugging
 
-- Start from the symptom on an alert or dashboard, state a hypothesis, then query one signal to confirm or reject it before narrowing further.
-- Metrics show when and how much; traces narrow to the service or hop; logs show the exact event and error.
-- Exemplars attach a sample trace ID to a metric bucket, linking a latency spike to a real request.
-- Control cost through log volume, trace sampling, metric cardinality, and retention. Keep detailed data for the signals that answer real questions.
+- Start from the symptom. State a hypothesis. Query one signal to confirm or reject it, then narrow.
+- Metrics show when and how much. Traces narrow the hop. Logs show the exact event.
+- Exemplars link a metric bucket to a sample trace.
+- Control cost with log volume, trace sampling, metric cardinality, and retention.

@@ -1,55 +1,62 @@
-# Database internals notes
+# Database internals
+
+In short: transactions keep concurrent work correct. B-tree indexes trade write cost for fast lookups and ordered scans.
 
 ## Transactions and ACID
 
-- Transaction: group of reads and writes treated as one unit. Commit makes its changes durable and visible; rollback discards them.
-- Atomicity: all statements in the transaction take effect, or none do.
-- Consistency: the transaction moves the database from one state that satisfies its constraints to another.
-- Isolation: concurrent transactions do not interfere arbitrarily. The committed result is equivalent to some serial order.
-- Durability: once commit is acknowledged, the changes survive a crash. Write-ahead logging flushes the log record before commit is acknowledged.
+- Transaction: reads and writes treated as one unit. Commit makes changes durable and visible. Rollback discards them.
+- Atomicity: all statements take effect, or none do.
+- Consistency: the transaction moves the database between states that satisfy its constraints.
+- Isolation: concurrent transactions do not interfere arbitrarily. Result matches some serial order.
+- Durability: once commit is acknowledged, changes survive a crash. Write-ahead logging flushes the log record before acknowledgment.
 
-## Isolation levels and anomalies
+## Isolation levels
 
-- Read uncommitted: a transaction can read rows changed by another transaction that has not committed.
-- Read committed: queries see only committed rows, taking a fresh snapshot per statement. PostgreSQL default. A row can change between two statements in the same transaction.
-- Repeatable read: the transaction reads from one snapshot. Prevents dirty reads and non-repeatable reads. Snapshot isolation can still allow write skew.
-- Serializable: committed result matches some serial execution. The database may abort a transaction with a serialization failure, and the application retries it.
+| Level | What queries see | Main risk |
+| --- | --- | --- |
+| Read uncommitted | Can read uncommitted changes from other transactions | Dirty reads |
+| Read committed | Only committed rows, fresh snapshot per statement. Postgres default | Row can change between two statements |
+| Repeatable read | One snapshot for the transaction. Prevents dirty and non-repeatable reads | Snapshot isolation can still allow write skew |
+| Serializable | Committed result matches some serial execution | Serialization failure; application retries |
+
+Anomalies:
+
 - Dirty read: reading data from an uncommitted transaction.
-- Non-repeatable read: re-reading the same row returns different committed values.
-- Phantom read: a repeated query returns new rows that match its filter.
-- Lost update: two transactions read the same value and write back based on stale reads, so one update disappears.
-- Write skew: two transactions read overlapping data, write disjoint rows, and together break an invariant that each checked.
+- Non-repeatable read: re-reading a row returns a different committed value.
+- Phantom read: repeating a query returns new rows matching the filter.
+- Lost update: two transactions read the same value and write back from stale reads. One update disappears.
+- Write skew: two transactions read overlapping data, write disjoint rows, and together break an invariant each checked.
 
 ## Concurrency control
 
-- Two-phase locking: transactions acquire locks as needed and release them at commit or rollback. Shared locks allow readers; exclusive locks allow one writer.
-- Deadlock: transactions wait in a cycle for locks each other holds. The database detects the cycle and aborts one transaction.
-- MVCC: a write creates a new row version. Readers use a snapshot of committed versions, so reads do not block writes and writes do not block reads.
-- Old row versions stay until no active snapshot can see them, then vacuum or purge reclaims them.
-- Concurrent updates to the same row still conflict. The second writer waits for the first to finish, then applies its update or fails, depending on isolation level.
-- In PostgreSQL read committed, the second writer re-evaluates its WHERE condition against the updated row after the first writer commits.
+- Two-phase locking: acquire locks as needed, release at commit or rollback. Shared locks allow readers. Exclusive locks allow one writer.
+- Deadlock: transactions wait in a cycle for locks. The database detects it and aborts one transaction.
+- MVCC: a write creates a new row version. Readers use a snapshot of committed versions. Reads do not block writes, writes do not block reads.
+- Old versions stay until no active snapshot can see them, then vacuum or purge reclaims them.
+- Concurrent updates to the same row still conflict. The second writer waits, then updates or fails depending on isolation level.
+- In Postgres read committed, the second writer re-evaluates its `WHERE` condition after the first writer commits.
 
 ## B-trees
 
-- B-tree: a self-balancing multiway search tree. Keys inside each node are sorted; internal nodes route searches, and leaf nodes hold the data or row pointers.
-- B+tree: the variant used by most database indexes. Internal nodes hold only separator keys, all values live in leaves, and leaves are linked in key order for range scans.
-- Nodes are sized to match a disk page, so one node read is one page I/O and branching factor is high.
-- All leaves sit at the same depth. Height is O(log n); a few levels cover millions of keys.
-- Search follows child pointers by comparing the key at each node, then searches within the leaf.
-- Insert goes to the target leaf. A full node splits into two, the separator moves up to the parent, and splits can propagate to the root, increasing height.
-- Delete removes the key, then underfull nodes borrow from a sibling or merge. The root can shrink and lower height.
+- B-tree: self-balancing multiway search tree. Sorted keys in each node. Internal nodes route searches. Leaves hold data or row pointers.
+- B+tree: the variant most database indexes use. Internal nodes hold separator keys. All values live in leaves, linked in key order for range scans.
+- Nodes match disk page size, so one node read is one page I/O and branching factor is high.
+- All leaves sit at the same depth. Height is O(log n). A few levels cover millions of keys.
+- Search compares keys at each node and follows child pointers, then searches inside the leaf.
+- Insert goes to the target leaf. A full node splits in two, separator moves up, and splits can propagate to the root, increasing height.
+- Delete removes the key. Underfull nodes borrow from a sibling or merge. The root can shrink and lower height.
 
 ## Indexes
 
-- Index: a separate ordered structure mapping column values to row locations, so lookups avoid a full table scan.
-- Clustered index stores table rows in index key order. A heap table keeps rows in a separate file and indexes store row pointers.
+- Index: separate ordered structure mapping column values to row locations. Lookups skip full table scans.
+- Clustered index stores rows in index key order. Heap tables keep rows separately and indexes store row pointers.
 - Primary key lookups use the primary index. Secondary indexes store the primary key or row locator to reach the row.
-- Composite index on `(a, b, c)` supports predicates and ordering on `a`, `(a, b)`, and `(a, b, c)`, following the leftmost prefix rule. A query filtering only on `b` cannot seek efficiently in this index.
-- Equality conditions on leading columns can be followed by a range condition on the next column. A range condition on `a` stops the index seek from using later columns.
-- Covering index contains every column a query needs, so the database can answer from the index without reading table rows.
-- B-tree indexes support equality, ranges, `ORDER BY`, `MIN`, and `MAX`. Hash indexes support equality lookups only.
-- High selectivity predicates, such as a unique ID, benefit most from an index. Low-selectivity predicates, such as a boolean flag, usually need a table scan because most rows match.
-- The query planner compares estimated costs. On small tables or queries returning a large share of rows, a sequential scan is often cheaper than index random I/O.
-- Every index adds write cost: each insert, update of indexed columns, and delete must update every affected index.
-- A unique index enforces the uniqueness constraint and also serves lookups.
-- Planner estimates depend on table statistics. Stale statistics can produce a poor plan.
+- Composite index on `(a, b, c)` supports predicates and ordering on `a`, `(a, b)`, and `(a, b, c)` by the leftmost prefix rule. Filtering only on `b` cannot seek efficiently.
+- Equality on leading columns can be followed by a range on the next column. A range on `a` stops the seek from using later columns.
+- Covering index contains every column a query needs. The database answers from the index without reading table rows.
+- B-tree indexes support equality, ranges, `ORDER BY`, `MIN`, and `MAX`. Hash indexes support equality only.
+- High-selectivity predicates such as unique IDs benefit most. Low-selectivity ones such as boolean flags usually need a table scan.
+- Planner compares estimated costs. On small tables or queries returning many rows, a sequential scan is often cheaper than random index I/O.
+- Every index adds write cost: insert, update of indexed columns, and delete update every affected index.
+- A unique index enforces uniqueness and serves lookups.
+- Planner estimates use table statistics. Stale statistics can produce a poor plan.
